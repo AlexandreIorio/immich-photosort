@@ -1,6 +1,6 @@
 # immish-photosort documentation
 
-[Get started](../README.md#get-started) · [Sorting photos together](sorting.md) · [Deployment and operations](operations.md) · [Cloudflare Access](cloudflare-access.md)
+[Get started](../README.md#get-started) · [Environment variables](environment-variables.md) · [Sorting photos together](sorting.md) · [Deployment and operations](operations.md) · [Cloudflare Access](cloudflare-access.md)
 
 ## For contributors and coding agents
 

@@ -35,6 +35,8 @@ IMMICH_URL=http://host.docker.internal:2283
 POSTGRES_PASSWORD=
 ```
 
+[See all environment variables, defaults and examples](docs/environment-variables.md)
+
 **2. `docker-compose.yml`** — PhotoSort and its own PostgreSQL database.
 
 ```yaml
