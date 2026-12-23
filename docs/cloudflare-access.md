@@ -34,7 +34,7 @@ See [Cloudflare’s service token guide](https://developers.cloudflare.com/cloud
 
 ### 2. Configure PhotoSort
 
-From the repository root, edit the `.env` file created during [setup](../README.md#get-started). Choose one option below. Use the exact HTTPS address of your Immich server without `/api`. PhotoSort sends the credentials to this address and does not follow redirects.
+From the folder containing `docker-compose.yml`, edit the `.env` file created during [setup](../README.md#get-started). Choose one option below. Use the exact HTTPS address of your Immich server without `/api`. PhotoSort sends the credentials to this address and does not follow redirects.
 
 #### Option A · Use the environment file
 
@@ -56,7 +56,7 @@ IMMICH_URL=https://immich.example.com
 IMMICH_CUSTOM_HEADERS_FILE=/run/secrets/immich_headers
 ```
 
-Create a private directory outside the repository with `mkdir -m 700 ../photosort-secrets`. Save the following JSON as `../photosort-secrets/immich-headers.json` with your own credentials.
+Create a private directory outside the Compose folder with `mkdir -m 700 ../photosort-secrets`. Save the following JSON as `../photosort-secrets/immich-headers.json` with your own credentials.
 
 ```json
 {
@@ -82,7 +82,7 @@ The app runs as a non-root user. Ensure it can read the mounted file. The file s
 
 ### 3. Apply and verify
 
-For a first installation, run `docker compose up -d --build`. For an existing installation with PostgreSQL running, recreate just the app after changing or rotating the token.
+For a first installation, run `docker compose up -d` with the published image or `docker compose up -d --build` from source. For an existing installation with PostgreSQL running, recreate just the app after changing or rotating the token.
 
 ```sh
 docker compose up -d --no-deps --force-recreate app

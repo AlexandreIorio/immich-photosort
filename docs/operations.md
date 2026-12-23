@@ -2,7 +2,7 @@
 
 [Documentation](README.md) · [Get started](../README.md#get-started)
 
-Run commands from the repository root. Start with a disposable Immich instance.
+Run commands from the folder containing `docker-compose.yml`. Start with a disposable Immich instance.
 
 ## Configuration
 
@@ -46,4 +46,4 @@ docker compose run --rm -T --no-deps --entrypoint tar app -C /keys -xf - < ../ph
 docker compose up -d app
 ```
 
-Before upgrades drain pending jobs and back up both stores. Pull reviewed changes, run `docker compose up -d --build` and check both probes. After disaster recovery keep dispatch off while reconciling with Immich. A stale backup can predate remote operations. Losing the key ring requires new logins and key authorization.
+Before upgrades drain pending jobs and back up both stores. For the published image, run `docker compose pull app` followed by `docker compose up -d`. For a source build, pull reviewed changes and run `docker compose up -d --build`. Check both probes. After disaster recovery keep dispatch off while reconciling with Immich. A stale backup can predate remote operations. Losing the key ring requires new logins and key authorization.

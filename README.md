@@ -22,9 +22,73 @@
 
 ## Get started
 
-You’ll need **Docker Compose v2**, Git and an Immich account with a password. Start with a test library.
+You’ll need **Docker Compose v2** and an Immich account with a password. Choose one installation method.
 
-### 1. Get the app
+### Run with Docker Compose
+
+Create an empty folder and save these two files in it.
+
+**1. `.env`** — Fill in `POSTGRES_PASSWORD` with a strong, unique password, such as the output of `openssl rand -hex 24`. Use your Immich server address without `/api`. The default below works when Immich runs on the Docker host on port 2283.
+
+```dotenv
+IMMICH_URL=http://host.docker.internal:2283
+POSTGRES_PASSWORD=
+```
+
+**2. `docker-compose.yml`** — PhotoSort and its own PostgreSQL database.
+
+```yaml
+services:
+  app:
+    image: ghcr.io/alexandreiorio/immich-photosort:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8090}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      IMMICH_URL: ${IMMICH_URL:?Set IMMICH_URL in .env}
+      DATABASE: "Host=db;Username=photosort;Database=photosort;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      KEY_DIR: /keys
+      ALLOW_TRASH: ${ALLOW_TRASH:-false}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      IMMICH_CUSTOM_HEADERS: ${IMMICH_CUSTOM_HEADERS:-}
+      IMMICH_CUSTOM_HEADERS_FILE: ${IMMICH_CUSTOM_HEADERS_FILE:-}
+    volumes:
+      - keys:/keys
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: photosort
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U photosort"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  data:
+  keys:
+```
+
+Run this command in the same folder.
+
+```sh
+docker compose up -d
+```
+
+<details>
+<summary><strong>Alternative · Build from source</strong></summary>
+
+With Git installed, clone the repository and use the included Compose file.
 
 ```sh
 git clone https://github.com/AlexandreIorio/immich-photosort.git
@@ -32,15 +96,15 @@ cd immich-photosort
 cp .env.example .env
 ```
 
-### 2. Connect to Immich
-
-In `.env`, set `IMMICH_URL` to your server address **without** `/api`. If Immich runs on the same machine on port 2283, keep the default. Uncomment `POSTGRES_PASSWORD` and give the bundled database a strong, unique password.
-
-### 3. Start sorting
+In `.env`, set `IMMICH_URL` and uncomment `POSTGRES_PASSWORD` to set a strong, unique password. Then build and start the app.
 
 ```sh
 docker compose up -d --build
 ```
+
+</details>
+
+### Start sorting
 
 Open **[localhost:8090](http://localhost:8090)** and sign in with your Immich account. Choose **Not now** when prompted for an API key. You can sort without one.
 
