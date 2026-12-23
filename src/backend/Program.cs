@@ -55,7 +55,12 @@ app.MapPost("/api/login", async (HttpContext ctx, Login input) =>
     var api = new Remote();
     if (!(await api.Probe()).login) throw new Failure("denied");
     var u = await api.login(new { input.Email, input.Password });
-    if (u["shouldChangePassword"]?.GetValue<bool>() == true) { await new Remote(u["accessToken"]!.ToString()).logout(); throw new Failure("password"); }
+    // Immich v4 web and mobile exempt admins from the first-login password prompt.
+    if (u["shouldChangePassword"]?.GetValue<bool>() == true && u["isAdmin"]?.GetValue<bool>() != true)
+    {
+        await new Remote(u["accessToken"]!.ToString()).logout();
+        throw new Failure("password");
+    }
     var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
     await db.Change(s => s.Sessions[id] = new(u["userId"]!.ToString(), u["name"]!.ToString(), crypto.Protect(u["accessToken"]!.ToString()), State.Now.AddDays(7)));
     ctx.Response.Cookies.Append("ps", id, new() { HttpOnly = true, Secure = ctx.Request.IsHttps || origin?.StartsWith("https://") == true, SameSite = SameSiteMode.Strict, Path = "/" });

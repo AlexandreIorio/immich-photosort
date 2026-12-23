@@ -17,8 +17,14 @@ uid=j.get(root+'me').json()['user']
 r=next(x for x in rows if x['ownerId']==uid)
 immich='http://127.0.0.1:32883/api/'
 auth=requests.post(immich+'auth/login',json={'email':'julien@example.org','password':'DisposableTest!2026'}).json()
-assert uid==auth['userId']
+assert uid==auth['userId'] and auth['isAdmin'] and auth['shouldChangePassword']
 headers={'Authorization':'Bearer '+auth['accessToken']}
+# Unlike the initial administrator, a new member must change their temporary password.
+temporary=dict(email='first-login@example.org',password='DisposableTest!2026')
+if not any(u['email']==temporary['email'] for u in requests.get(immich+'admin/users',headers=headers).json()):
+    requests.post(immich+'admin/users',headers=headers,json=dict(name='First login',shouldChangePassword=True,**temporary)).raise_for_status()
+blocked=requests.post(root+'login',headers={'X-Requested-With':'XMLHttpRequest'},json=temporary)
+assert blocked.status_code==400 and blocked.json()=={'error':'password'} and 'ps' not in blocked.cookies
 raw=requests.post(immich+'api-keys',headers=headers,json=dict(name='test',permissions=['asset.delete','asset.read'])).json()
 data=dict(consent=True,secret=raw['secret'])
 assert not m.post(root+'key/import',json=data).ok
