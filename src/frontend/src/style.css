@@ -377,10 +377,12 @@ article img {
   pointer-events: auto;
 }
 .mark-icon.badge-success {
-  color: #068146;
+  color: #04832f;
+  background: #95f6ad;
 }
 .mark-icon.badge-error {
-  color: #d31d3a;
+  color: #bd0016;
+  background: #fb9a9a;
 }
 .indicator .lock {
   cursor: pointer;
