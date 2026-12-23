@@ -16,6 +16,10 @@
   <a href="https://github.com/AlexandreIorio/immich-photosort/releases/latest"><img alt="Latest release" src="https://img.shields.io/badge/Release-latest-168555?style=flat-square"></a>
 </p>
 
+| Swipe to sort | Compare side by side |
+| :---: | :---: |
+| [![Swipe up to keep one photo, down to reject the next, then review both decisions in the grid](docs/media/swipe.gif)](docs/media/swipe.gif) | [![Select two photos, open Compare and zoom and pan both views together](docs/media/compare.gif)](docs/media/compare.gif) |
+
 ## Get started
 
 You’ll need **Docker Compose v2**, Git and an Immich account with a password. Start with a test library.
