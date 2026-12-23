@@ -17,18 +17,35 @@
     ></span>
   }
   @if (lockReason(r); as reason) {
-    <span
+    <button
+      type="button"
       class="lock"
-      role="img"
-      [attr.aria-label]="t(reason)"
-      [title]="t(reason)"
+      [attr.aria-label]="t('lockStatus')"
+      [attr.aria-describedby]="tip?.id === r.id ? 'lock-tip' : null"
+      (mouseenter)="showLock($event, r)"
+      (focus)="showLock($event, r)"
+      (click)="showLock($event, r)"
+      (mouseleave)="tip = null"
+      (blur)="tip = null"
     >
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <rect x="4" y="9" width="12" height="9" rx="2" />
-        <path d="M6 9V6a4 4 0 018 0v3M10 13v1" /></svg
-    ></span>
+        <path d="M6 9V6a4 4 0 018 0v3M10 13v1" />
+      </svg>
+    </button>
   }
 </ng-template>
+@if (tip && tip.anchor.isConnected && lockReason(tip.row)) {
+  <div
+    role="tooltip"
+    id="lock-tip"
+    [class.above]="tip.above"
+    [style.left.px]="tip.x"
+    [style.top.px]="tip.y"
+  >
+    {{ t(lockReason(tip.row)) }}
+  </div>
+}
 <ng-template #photoDetails let-r>
   <dl class="photo-details">
     <dt>{{ t("owner") }}</dt>
@@ -130,7 +147,7 @@
 }
 <header [attr.inert]="me && keyPrompt ? '' : null">
   <button class="brand" (click)="me && back()">
-    <img width="32" src="/icon.svg" />PhotoSort
+    <img alt="" width="40" src="/immish-192.png" />immish-photosort
   </button>
   @if (me) {
     <span>{{ me.name }}</span><button
@@ -153,8 +170,8 @@
   }
   @if (!me) {
     <form class="card login" (submit)="login(); $event.preventDefault()">
-      <img src="/icon.svg" width="58" />
-      <h1>PhotoSort</h1>
+      <img alt="" src="/immish-192.png" width="82" />
+      <h1>immish-photosort</h1>
       <small>Immich {{ status?.version }}</small>
       <label
         >{{ t("Email")
@@ -497,19 +514,21 @@
               />
             </div>
             <nav>
-              <label
-                ><input
-                  type="checkbox"
-                  [checked]="saved.includes(r)"
-                  (change)="toggle(saved, r)"
-                />
-                {{ t(value(r) === "none" ? "untreated" : value(r)) }}</label
-              ><button
+              <span class="badge">{{
+                t(value(r) === "none" ? "untreated" : value(r))
+              }}</span>
+              <button
+                [attr.aria-pressed]="saved.includes(r)"
+                [class.primary]="saved.includes(r)"
+                (click)="toggle(saved, r)"
+              >
+                {{ t(saved.includes(r) ? "deselect" : "Select") }}
+              </button>
+              <button
                 [disabled]="!editable || frozen(r)"
                 (click)="decide([r], 'keep')"
               >
-                {{ t("Keep") }}</button
-              ><button
+                {{ t("Keep") }}</button><button
                 [disabled]="!editable || frozen(r)"
                 (click)="decide([r], 'reject')"
               >
@@ -549,7 +568,18 @@
             {{ t("showDetails") }}</label
           >
         }
-        <button (click)="mosaic()">{{ t(grid ? "Sort" : "Grid") }}</button>
+        @if (grid) {
+          <button
+            [attr.aria-pressed]="touchSelect"
+            [class.primary]="touchSelect"
+            (click)="touchSelect ? clearSelection() : (touchSelect = true)"
+          >
+            {{ t(touchSelect ? "Cancel" : "Select") }}
+          </button>
+        }
+        <button class="switch-view" (click)="mosaic()">
+          {{ t(grid ? "Sort" : "Grid") }}
+        </button>
         <button
           [title]="t('reverse')"
           (click)="prefs.reverse = !prefs.reverse; save()"
@@ -593,7 +623,7 @@
       @if (grid) {
         <div
           class="tiles"
-          (scroll)="measureGrid()"
+          (scroll)="tip = null; measureGrid()"
           [class.selecting]="selecting"
         >
           <div [style.height.px]="height"></div>
@@ -613,6 +643,7 @@
                   />
                   <button
                     class="tile"
+                    [attr.aria-pressed]="selected.includes(r)"
                     (click)="tileClick($event, r)"
                     (pointerdown)="startHold($event, r)"
                     (pointermove)="holdMove($event)"
@@ -627,19 +658,6 @@
                       [src]="'/api/media/' + r.id + '/small'"
                     />
                   </button>
-                  <input
-                    class="tile-check"
-                    type="checkbox"
-                    [attr.aria-label]="t('Select')"
-                    [checked]="selected.includes(r)"
-                    (click)="
-                      select(
-                        r,
-                        $event.shiftKey,
-                        $event.ctrlKey || $event.metaKey
-                      )
-                    "
-                  />
                 </div>
                 @if (gridDetails) {
                   <div class="caption">
@@ -749,7 +767,7 @@
               </button>
             }
             <button (click)="toggle(selected, r)">
-              {{ selected.includes(r) ? "✓" : "" }}{{ t("Select") }}
+              {{ t(selected.includes(r) ? "deselect" : "Select") }}
             </button>
             <button
               [disabled]="!editable || frozen(r)"

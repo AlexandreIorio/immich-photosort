@@ -18,7 +18,7 @@ const words: Record<string, string> = {
   welcome: "Autoriser la mise à la corbeille ?",
   later: "Plus tard",
   intro:
-    "La clé permet à PhotoSort de mettre vos médias à la corbeille après validation. Vous pouvez trier sans clé et la générer plus tard dans les paramètres.",
+    "La clé permet à immish-photosort de mettre vos médias à la corbeille après validation. Vous pouvez trier sans clé et la générer plus tard dans les paramètres.",
   journal: "Journal du traitement",
   revalidate: "Clé disponible. Validez à nouveau pour traiter cette demande.",
   backReview: "Retour au bilan",
@@ -62,6 +62,7 @@ const words: Record<string, string> = {
   Fullscreen: "Plein écran",
   Sync: "Synchroniser le zoom et les déplacements",
   Select: "Sélectionner",
+  deselect: "Désélectionner",
   none: "À trier",
   keep: "À conserver",
   reject: "À supprimer",
@@ -104,7 +105,7 @@ const words: Record<string, string> = {
   locked: "En cours chez les autres",
   fallback: "Date du fichier",
   failed: "Aperçu indisponible. Ouvrez le média dans Immich.",
-  risk: "Tout éditeur d’un album contenant votre média pourra demander sa mise à la corbeille globale. asset.delete permet aussi une suppression forcée de toute votre photothèque. PhotoSort limite les actions aux albums et interdit le mode forcé.",
+  risk: "Tout éditeur d’un album contenant votre média pourra demander sa mise à la corbeille globale. asset.delete permet aussi une suppression forcée de toute votre photothèque. immish-photosort limite les actions aux albums et interdit le mode forcé.",
   extra: "Permissions supplémentaires à risque. Accepter cette clé ?",
   global: "Cette action affecte tous les albums du média.",
   evolving:
@@ -152,7 +153,7 @@ const english: Record<string, string> = {
   welcome: "Allow moving media to trash?",
   later: "Not now",
   intro:
-    "A key lets PhotoSort move your media to trash after confirmation. You can sort without it and generate one later in Settings.",
+    "A key lets immish-photosort move your media to trash after confirmation. You can sort without it and generate one later in Settings.",
   journal: "Processing log",
   revalidate: "Key available. Confirm again to process this request.",
   backReview: "Back to summary",
@@ -186,7 +187,7 @@ const english: Record<string, string> = {
   locked: "Being sorted by others",
   fallback: "File date",
   failed: "Preview unavailable. Open in Immich.",
-  risk: "Any editor of an album containing your media may request global trashing. asset.delete also allows forced deletion across your entire library. PhotoSort enforces album scope and prohibits forced deletion.",
+  risk: "Any editor of an album containing your media may request global trashing. asset.delete also allows forced deletion across your entire library. immish-photosort enforces album scope and prohibits forced deletion.",
   extra: "Risky additional permissions. Accept this key?",
   global: "This affects every album containing the media.",
   evolving: "Participants may still change the result until processing starts.",
@@ -207,6 +208,7 @@ const english: Record<string, string> = {
   Multiple: "Multiple owners",
   Guard: "Require an active Immich trash",
   Info: "Details",
+  deselect: "Deselect",
   owner: "Owner",
   Sync: "Sync zoom and pan",
 };

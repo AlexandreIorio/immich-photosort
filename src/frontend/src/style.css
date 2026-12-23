@@ -2,11 +2,14 @@
 @plugin "daisyui";
 :root {
   font-family: Inter, system-ui, sans-serif;
-  --accent: #12685a;
-  --mint: #c9f9db;
+  --accent: #5348ed;
+  --violet: #763cdc;
 }
 body {
-  background: var(--color-base-200);
+  background:
+    radial-gradient(ellipse at top left, #6275ff18, transparent 52%),
+    radial-gradient(ellipse at 95% 12%, #dc64ff11, transparent 40%),
+    var(--color-base-200);
   min-height: 100dvh;
 }
 header,
@@ -42,15 +45,20 @@ button {
   transition: background 0.15s;
 }
 button:hover {
-  box-shadow: 0 0 0 2px #78bfa7;
+  box-shadow: 0 0 0 2px #9986ff;
 }
 button:disabled {
   opacity: 0.45;
   cursor: default;
 }
-.primary,
+.primary {
+  background: linear-gradient(115deg, var(--accent), var(--violet));
+  color: white;
+  border-color: transparent;
+  box-shadow: 0 3px 9px #5143d625;
+}
 .good {
-  background: var(--accent);
+  background: #08774e;
   color: white;
 }
 .bad {
@@ -86,10 +94,10 @@ h2 {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  box-shadow: 0 5px 18px #152b2208;
+  box-shadow: 0 5px 18px #30246d0d;
 }
 .login {
-  max-width: 400px;
+  max-width: 426px;
   margin: 10vh auto;
   padding: 36px;
 }
@@ -101,7 +109,7 @@ label input:not([type="checkbox"]) {
 input[type="checkbox"],
 progress {
   accent-color: var(--accent);
-  color: #399b75;
+  color: var(--accent);
 }
 .albums,
 .settings,
@@ -254,7 +262,6 @@ article img {
   font-weight: 650;
   font-size: 0.76rem;
 }
-.tile-check,
 .lock {
   position: absolute;
   bottom: 14px;
@@ -364,7 +371,7 @@ article img {
   padding: 4px;
   background: #fff;
   box-shadow: 0 1px 5px #0004;
-  cursor: help;
+  cursor: default;
 }
 .indicator .mark-icon {
   pointer-events: auto;
@@ -376,6 +383,8 @@ article img {
   color: #d31d3a;
 }
 .indicator .lock {
+  cursor: pointer;
+  border-radius: 50%;
   color: #263342;
 }
 .mark-icon svg,
@@ -405,15 +414,13 @@ article img {
   -webkit-touch-callout: none;
 }
 .tile-box.chosen .tile {
-  outline: 3px solid #10ac89;
+  outline: 3px solid var(--accent);
   outline-offset: -3px;
 }
 .selecting .tile {
-  cursor: cell;
+  cursor: pointer;
 }
-.tile-check {
-  accent-color: #087555;
-}
+
 .caption {
   padding: 3px 6px;
   font-size: 0.8rem;
@@ -439,4 +446,67 @@ article img {
 }
 .photo-details dd {
   overflow-wrap: anywhere;
+}
+#lock-tip {
+  position: fixed;
+  z-index: 500;
+  width: min(280px, calc(100vw - 24px));
+  padding: 10px 14px;
+  background: #201d3d;
+  color: white;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #21144738;
+  pointer-events: none;
+}
+#lock-tip.above {
+  transform: translateY(-100%);
+}
+.login h1 {
+  font-size: clamp(1.4rem, 7vw, 2.4rem);
+  margin-inline: auto;
+}
+.login > img,
+.login > small {
+  align-self: center;
+}
+.login {
+  margin-top: 6vh;
+  box-shadow: 0 14px 55px #38379515;
+}
+header {
+  border-bottom: 2px solid #8265f230;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #9685ff;
+  outline-offset: 3px;
+}
+.tile-box.chosen .tile {
+  outline: 4px solid var(--accent);
+  outline-offset: -4px;
+  box-shadow: 0 0 0 2px var(--color-base-100);
+}
+.tile-box.chosen img {
+  transform: scale(0.92);
+  filter: saturate(0.85);
+}
+.tile-box.chosen .tile {
+  background: var(--accent);
+}
+@media (max-width: 540px) {
+  .brand {
+    font-size: 1.04rem;
+  }
+  .brand img {
+    width: 34px;
+  }
+  .login {
+    padding: 24px;
+  }
+  header {
+    gap: 0.3rem;
+  }
 }

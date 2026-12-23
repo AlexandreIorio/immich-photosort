@@ -26,7 +26,7 @@ test("shared album and read-only access", async ({ browser }) => {
     await page.locator("form button").click();
     await skipPrompt(page);
     await page.getByText("Vacation", { exact: true }).click({ timeout: 5000 });
-    await page.locator(".mode button").first().click();
+    await page.locator(".switch-view").click();
     await expect(page.locator(".stage img")).toBeVisible();
     const keep = page.locator(".good");
     if (name === "lea") await expect(keep).toBeDisabled();
@@ -41,7 +41,7 @@ test("shared album and read-only access", async ({ browser }) => {
       await keep.click();
       await expect(page.getByRole("status")).toContainText("enregistrée");
       await page.locator("main nav").nth(1).getByRole("button").first().click();
-      await page.locator(".mode button").first().click();
+      await page.locator(".switch-view").click();
       await expect(page.locator(".indicator-item.badge-success")).toHaveCount(
         1,
       );
@@ -69,7 +69,7 @@ test("two devices reserve different photos and see the same decision", async ({
       await page.locator("form button").click();
       await skipPrompt(page);
       await page.getByText("Vacation", { exact: true }).click();
-      await page.locator(".mode button").first().click();
+      await page.locator(".switch-view").click();
       await expect(page.locator(".stage img")).toBeVisible();
       return page;
     }),
@@ -124,6 +124,7 @@ test("grid range selection, metadata and two-axis linked comparison", async ({
   await page.locator("form button").click();
   await skipPrompt(page);
   await page.getByText("Vacation", { exact: true }).click();
+  await expect(page.locator(".tiles input[type=checkbox]")).toHaveCount(0);
   await page.getByLabel("Show details").check();
   const tiles = page.locator(".tile");
   await expect(page.locator(".caption").first()).toContainText("Julien");
@@ -132,10 +133,10 @@ test("grid range selection, metadata and two-axis linked comparison", async ({
   );
   await tiles.first().click({ modifiers: ["Control"] });
   await tiles.nth(3).click({ modifiers: ["Shift"] });
-  await expect(page.locator(".tile-check:checked")).toHaveCount(4);
+  await expect(page.locator(".tile[aria-pressed='true']")).toHaveCount(4);
   await tiles.nth(2).click({ modifiers: ["Control"] });
   await tiles.nth(3).click({ modifiers: ["Control"] });
-  await expect(page.locator(".tile-check:checked")).toHaveCount(2);
+  await expect(page.locator(".tile[aria-pressed='true']")).toHaveCount(2);
   await page.getByRole("button", { name: "Compare", exact: true }).click();
   await page.getByRole("button", { name: "Details" }).first().click();
   const panel = page.locator(".photo-details");
@@ -143,6 +144,13 @@ test("grid range selection, metadata and two-axis linked comparison", async ({
   await expect(panel).toContainText("Lock status");
   await expect(panel).toContainText("Locked");
   await expect(page.locator(".compare .lock")).toHaveCount(2);
+  await expect(page.locator(".compare input[type=checkbox]")).toHaveCount(0);
+  const lock = page.locator(".compare .lock").first();
+  await lock.hover();
+  await expect(page.getByRole("tooltip")).toContainText("owner");
+  await expect(lock).toHaveCSS("cursor", "pointer");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await expect(panel).toContainText("Vacation");
   await expect(panel).not.toContainText("Private");
   await page.getByLabel("Sync zoom and pan").check();
@@ -186,12 +194,28 @@ test("long press enters selection without opening the detail view", async ({
     type: "touchStart",
     touchPoints: [{ x: box.x + 60, y: box.y + 60 }],
   });
-  await expect(page.locator(".tile-check:checked")).toHaveCount(1);
+  await expect(page.locator(".tile[aria-pressed='true']")).toHaveCount(1);
   await session.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],
   });
   await tiles.nth(1).tap();
-  await expect(page.locator(".tile-check:checked")).toHaveCount(2);
+  await expect(page.locator(".tile[aria-pressed='true']")).toHaveCount(2);
   await page.close();
+});
+
+test("application name and installed icons", async ({ page }) => {
+  await page.goto(url);
+  await expect(page).toHaveTitle("immish-photosort");
+  await expect(page.locator(".login h1")).toHaveText("immish-photosort");
+  await expect(page.locator(".brand img")).toHaveJSProperty(
+    "naturalWidth",
+    192,
+  );
+  const manifest = await (
+    await page.request.get(url + "/manifest.webmanifest")
+  ).json();
+  expect(manifest.name).toBe("immish-photosort");
+  for (const icon of manifest.icons)
+    expect((await page.request.get(url + icon.src)).ok()).toBeTruthy();
 });

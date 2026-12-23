@@ -172,6 +172,34 @@ class App {
     if (m.blocked) return this.reason(r);
     return "";
   }
+  tip: {
+    id: string;
+    row: Row;
+    anchor: HTMLElement;
+    x: number;
+    y: number;
+    above: boolean;
+  } | null = null;
+  showLock(event: Event, row: Row) {
+    const anchor = event.currentTarget as HTMLElement;
+    const box = anchor.getBoundingClientRect();
+    const width = Math.min(280, innerWidth - 24);
+    const above = box.top > 140;
+    this.tip = {
+      id: row.id,
+      row,
+      anchor,
+      x: Math.max(12, Math.min(innerWidth - width - 12, box.right - width)),
+      y: above ? box.top - 8 : box.bottom + 8,
+      above,
+    };
+  }
+  @HostListener("window:scroll")
+  @HostListener("window:resize")
+  @HostListener("window:keydown.escape")
+  hideTip() {
+    this.tip = null;
+  }
   get selecting() {
     return this.modifier || this.touchSelect || this.selected.length > 0;
   }

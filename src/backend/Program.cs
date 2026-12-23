@@ -112,7 +112,7 @@ app.MapPost("/api/key/{mode}", async Task<IResult> (HttpContext ctx, string mode
     if (!input.Consent) throw new Failure("denied");
     var secret = mode switch
     {
-        "generate" => (await api.createApiKey(new { name = "PhotoSort", permissions = new[] { "asset.delete" } }))["secret"]!.ToString(),
+        "generate" => (await api.createApiKey(new { name = "immish-photosort", permissions = new[] { "asset.delete" } }))["secret"]!.ToString(),
         "rotate" when old?.Generated == true => (await api.rotateApiKey(old.Id))["secret"]!.ToString(),
         "import" => input.Secret,
         _ => throw new Failure("denied")

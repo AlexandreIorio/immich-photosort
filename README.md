@@ -1,4 +1,4 @@
-# PhotoSort
+# immish-photosort
 
 A self-hosted, online-only family sorting PWA for **Immich v4.0.1**. Angular 21, Tailwind 4 and DaisyUI run on the same origin as the ASP.NET Core 10 API and SignalR hub. PostgreSQL stores application data separately from Immich.
 
@@ -16,13 +16,13 @@ Open http://localhost:8090 and sign in with an Immich password account. The defa
 
 **Actual trash dispatch is off by default.** Sorting, comparison, collaboration and validation work in this mode. A validated rejection will remain pending. Only enable `ALLOW_TRASH=true` on a disposable verified v4.0.1 instance for testing. Recreate the app after changing environment variables. Old blocked rows need another explicit validation. A pending collective vote covers later changes until processing starts. A rejected item moves out of **every** album when trashed. Restore through Immich only.
 
-In Settings the owner may delegate deletion to editors by generating a dedicated asset.delete key or importing one. This permission can delete across the entire library, including permanent deletion if abused outside PhotoSort. The application sends a single ID with force false. Imported keys are never revoked on local removal. Replacing a key does not revoke its predecessor. Revoke unused keys in Immich. The admin trash guard requires enabled trash with positive retention by default. **Disabling it can cause permanent data loss even with force false.** The separate version and dispatch gates still apply.
+In Settings the owner may delegate deletion to editors by generating a dedicated asset.delete key or importing one. This permission can delete across the entire library, including permanent deletion if abused outside immish-photosort. The application sends a single ID with force false. Imported keys are never revoked on local removal. Replacing a key does not revoke its predecessor. Revoke unused keys in Immich. The admin trash guard requires enabled trash with positive retention by default. **Disabling it can cause permanent data loss even with force false.** The separate version and dispatch gates still apply.
 
 Use ↑ to keep, ↓ to reject, ← and → to skip, Ctrl+Z to undo, I for details, F for fullscreen and space for video. On touch swipe vertically to decide, horizontally to navigate and double tap to zoom. Use the grid for selection and comparison. Closing a tab does not count as agreement. Participants who have edited must finish explicitly. A viewer cannot reserve or submit changes.
 
 ## Operations
 
-- `GET /health` checks PhotoSort and PostgreSQL. `GET /api/status` probes Immich. Check `docker compose ps` and `docker compose logs app`. The services restart after failures. Use one application replica.
+- `GET /health` checks immish-photosort and PostgreSQL. `GET /api/status` probes Immich. Check `docker compose ps` and `docker compose logs app`. The services restart after failures. Use one application replica.
 - For an external PostgreSQL database create an empty database and an account with schema creation rights. Set DATABASE to an Npgsql connection string and run `docker compose up --build --no-deps app`. Use TLS when crossing networks.
 - Serve at the root of a dedicated origin. Set PUBLIC_ORIGIN to the exact external origin, e.g. https://sort.example.org. Preserve Host, terminate HTTPS, allow WebSocket upgrades on /updates and disable buffering for streaming. No forwarded headers are trusted. Use HTTPS for Android installation. The service worker never caches API data or media. Only localhost supports development installation over HTTP.
 - Custom outbound headers are configured through IMMICH_CUSTOM_HEADERS (JSON object) or IMMICH_CUSTOM_HEADERS_FILE (takes precedence). Mount the latter as a read-only Docker secret at /run/secrets/headers via a Compose override with services.app.secrets and a top-level secrets.headers.file. The HTTP clients reject reserved headers and never follow redirects. Keep proxy cookies, request bodies and credentials out of logs.
@@ -68,7 +68,7 @@ Remove only the disposable projects with the same project names and file options
 
 ## Local interactive demo
 
-The dedicated demo runs Immich on http://127.0.0.1:32883 and PhotoSort on http://127.0.0.1:32890. It uses separate volumes. Stop the other integration stack before using these ports. This demo allows real trash operations **only on its synthetic instance**. Keep the ports on loopback. The demo uses deliberately short credentials. Do not use personal media.
+The dedicated demo runs Immich on http://127.0.0.1:32883 and immish-photosort on http://127.0.0.1:32890. It uses separate volumes. Stop the other integration stack before using these ports. This demo allows real trash operations **only on its synthetic instance**. Keep the ports on loopback. The demo uses deliberately short credentials. Do not use personal media.
 
 For a fresh demo create a local database password file once. Keep it alongside the demo volumes. Run the seed script with Python requests and Pillow installed.
 
@@ -90,3 +90,9 @@ The mosaic opens first. Select an image for details or switch to sorting. Date f
 - Ctrl-click (or Cmd-click) toggles one item. Shift-click selects a range in the current sort order. Hold Ctrl with Shift to extend an existing selection. On touchscreens, hold a thumbnail to start selecting and tap more thumbnails. Use Escape or **Clear selection** to leave selection mode.
 - Choose **Compare**, enable **Sync zoom and pan**, then tap or click a photo to enlarge it. Drag or scroll any enlarged pane to move all linked photos horizontally and vertically. Turn synchronization off for independent inspection.
 - **Details** shows available file and camera metadata, ownership, lock status and albums visible to the signed-in account. A padlock can indicate another device's reservation, an operation in progress or a restriction on trash dispatch. A missing owner key still allows marking an item for later validation.
+
+## Visual identity
+
+The app icon adapts the [Immich flower](https://github.com/immich-app/immich/blob/v4.0.1/design/immich-logo.svg) with keep and reject symbols. This is an independent sorting tool. The existing Data Protection purpose remains unchanged so previously stored user keys and sessions continue to work after the rename.
+
+Use **Select** to toggle selection mode without modifier keys. Selected tiles have a violet outline. Hover over, focus or tap the padlock to see its reason. Press Escape to dismiss the tooltip.
