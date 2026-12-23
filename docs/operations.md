@@ -6,6 +6,8 @@ Run commands from the repository root. Start with a disposable Immich instance.
 
 ## Configuration
 
+See [Cloudflare Access](cloudflare-access.md) for mobile sign-in and service tokens for remote Immich servers.
+
 The default URL is http://host.docker.internal:2283. For a different host set e.g. `IMMICH_URL=https://photos.example.org` without /api. Complete any required password change in Immich first. Configure a strong POSTGRES_PASSWORD before creating the database. The bundled database has no published port. Do not expose plain HTTP outside a trusted local environment.
 
 ## Trash and permissions

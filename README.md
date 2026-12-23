@@ -55,4 +55,4 @@ Open an album. Select two photos to **Compare** them, or choose **Sort** to go t
 > [!NOTE]
 > **Trashing is off by default.** You can sort and review without moving any photos. If you [enable trashing](docs/operations.md#trash-and-permissions), confirmed removals affect **every album** containing that photo.
 
-[Sorting guide](docs/sorting.md) · [Setup and backups](docs/operations.md) · [Release notes](https://github.com/AlexandreIorio/immich-photosort/releases)
+[Sorting guide](docs/sorting.md) · [Setup and backups](docs/operations.md) · [Cloudflare Access](docs/cloudflare-access.md) · [Release notes](https://github.com/AlexandreIorio/immich-photosort/releases)
