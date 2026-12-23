@@ -1,0 +1,1114 @@
+<ng-template #sand>
+  <svg class="sand" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      d="M5 3h14M5 21h14M7 3v3c0 3 3 4 5 6-2 2-5 3-5 6v3m10-18v3c0 3-3 4-5 6 2 2 5 3 5 6v3"
+    />
+    <path d="M9 7h6l-3 3zM8 19l4-4 4 4z" fill="currentColor" stroke="none" />
+  </svg>
+</ng-template>
+<ng-template #presence let-p>
+  <span
+    class="presence"
+    role="img"
+    [class.online]="p.presence.online"
+    [attr.aria-label]="
+      t(p.presence.online ? 'online' : p.presence.expired ? 'away' : 'grace')
+    "
+    [hint]="
+      t(p.presence.online ? 'online' : p.presence.expired ? 'away' : 'grace')
+    "
+  ></span>
+</ng-template>
+<ng-template #icons let-r>
+  @if (mark(r).hourglass) {
+    <span
+      class="hourglass"
+      role="img"
+      [attr.aria-label]="t('pendingHint')"
+      [hint]="t('pendingHint')"
+      ><ng-container *ngTemplateOutlet="sand"
+    /></span>
+  }
+  @if (value(r) !== "none") {
+    <span
+      class="indicator-item badge mark-icon"
+      role="img"
+      [attr.aria-label]="t(value(r))"
+      [hint]="t(value(r) + 'Hint')"
+      [class.badge-success]="value(r) === 'keep'"
+      [class.badge-error]="value(r) === 'reject'"
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path
+          [attr.d]="
+            value(r) === 'keep' ? 'M4 10l4 4 8-9' : 'M5 5l10 10M15 5L5 15'
+          "
+        /></svg
+    ></span>
+  }
+  @if (lockReason(r); as reason) {
+    <button
+      type="button"
+      class="lock"
+      [attr.aria-label]="t('lockStatus')"
+      [hint]="t(reason)"
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="4" y="9" width="12" height="9" rx="2" />
+        <path d="M6 9V6a4 4 0 018 0v3M10 13v1" />
+      </svg>
+    </button>
+  }
+</ng-template>
+<ng-template #photoDetails let-r>
+  <dl class="photo-details">
+    <dt>{{ t("owner") }}</dt>
+    <dd>{{ owner(r) }}</dd>
+    @if (author(r)) {
+      <dt>{{ t("decidedBy") }}</dt>
+      <dd>{{ author(r) }}</dd>
+    }
+    <dt>{{ t("lockStatus") }}</dt>
+    <dd>
+      @if (lockReason(r); as reason) {
+        <b>{{ t("unavailable") }}</b> · {{ t(reason) }}
+      } @else {
+        {{ t("unlocked") }}
+      }
+    </dd>
+    @if (metadata[r.id]; as data) {
+      <dt>{{ t("Albums") }}</dt>
+      <dd>{{ data.albums.join(" · ") || "—" }}</dd>
+      <dt>{{ t("metadata") }}</dt>
+      <dd>
+        {{ date(data.date || r.fileCreatedAt) }}
+        {{ data.date ? "" : t("fallback") }}
+      </dd>
+      <dt>{{ t("file") }}</dt>
+      <dd>
+        {{ data.file }}
+        @if (data.width && data.height) {
+          · {{ data.width }} × {{ data.height }} px
+        }
+      </dd>
+      @if (data.camera) {
+        <dt>{{ t("camera") }}</dt>
+        <dd>{{ data.camera }}</dd>
+      }
+      @if (data.lens) {
+        <dt>{{ t("lens") }}</dt>
+        <dd>{{ data.lens }}</dd>
+      }
+      @if (data.iso || data.exposure || data.aperture || data.focalLength) {
+        <dt>{{ t("exposure") }}</dt>
+        <dd>
+          @if (data.iso) {
+            ISO {{ data.iso }}
+          }
+          @if (data.exposure) {
+            {{ data.exposure }} s
+          }
+          @if (data.aperture) {
+            f/{{ data.aperture }}
+          }
+          @if (data.focalLength) {
+            {{ data.focalLength }} mm
+          }
+        </dd>
+      }
+      @if (data.city || data.country) {
+        <dt>{{ t("location") }}</dt>
+        <dd>{{ data.city }} {{ data.country }}</dd>
+      }
+    } @else {
+      <dd>{{ t("Loading") }}</dd>
+    }
+  </dl>
+</ng-template>
+@if (me && keyPrompt) {
+  <div
+    class="modal modal-open"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="key-title"
+    (keydown.escape)="dismissKey()"
+  >
+    <section class="modal-box">
+      <h2 id="key-title">{{ t("welcome") }}</h2>
+      <p>{{ t("intro") }}</p>
+      <aside>{{ t("risk") }}</aside>
+      <label
+        ><input type="checkbox" [(ngModel)]="consent" />
+        {{ t("Consent") }}</label
+      >
+      @if (err) {
+        <p role="alert">{{ t(err) }}</p>
+      }
+      <div class="modal-action">
+        <button [disabled]="generating" (click)="dismissKey()">
+          {{ t("later") }}
+        </button>
+        <button
+          class="primary"
+          [disabled]="!consent || generating"
+          (click)="key('generate')"
+        >
+          {{ t("Generate") }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+<header [attr.inert]="me && keyPrompt ? '' : null">
+  <button class="brand" (click)="me && back()">
+    <img alt="" width="40" src="/immish-192.png" />immish-photosort
+  </button>
+  @if (me) {
+    <span>{{ me.name }}</span><button
+      (click)="settings ? back() : (settings = true)"
+      [hidden]="album"
+    >
+      {{ t(settings ? "Albums" : "Settings") }}</button
+    ><button [hint]="t('logoutHint')" (click)="logout()">
+      {{ t("Logout") }}
+    </button>
+  }
+</header>
+<main [attr.inert]="me && keyPrompt ? '' : null">
+  @if (err || offline) {
+    <aside role="alert">
+      {{ t(offline ? "offline" : err) }}
+      <button (click)="reconnect()">{{ t("Retry") }}</button>
+    </aside>
+  }
+  @if (loading) {
+    <progress class="progress"></progress>
+  }
+  @if (!me) {
+    <form class="card login" (submit)="login(); $event.preventDefault()">
+      <img alt="" src="/immish-192.png" width="82" />
+      <h1>immish-photosort</h1>
+      <small>Immich {{ status?.version }}</small>
+      <label
+        >{{ t("Email")
+        }}<input
+          type="email"
+          required
+          name="email"
+          autocomplete="username"
+          [(ngModel)]="email"
+      /></label>
+      <label
+        >{{ t("Password")
+        }}<input
+          type="password"
+          required
+          name="password"
+          autocomplete="current-password"
+          [(ngModel)]="password"
+      /></label>
+      <button class="primary" [disabled]="status?.login === false">
+        {{ t("Login") }}
+      </button>
+    </form>
+  } @else if (settings) {
+    <h1>{{ t("Settings") }}</h1>
+    <div class="settings">
+      <section class="card">
+        <h2>{{ t("Language") }} · {{ t("Theme") }}</h2>
+        <select [(ngModel)]="prefs.lang" (change)="save()">
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </select>
+        <select
+          [hint]="t('themeHint')"
+          [(ngModel)]="prefs.theme"
+          (change)="save()"
+        >
+          @for (o of ["system", "light", "dark"]; track o) {
+            <option [value]="o">{{ t(o) }}</option>
+          }
+        </select>
+        <label
+          >{{ t("dateFormat") }}
+          <select
+            class="date-format"
+            [(ngModel)]="prefs.dateFormat"
+            (change)="save()"
+          >
+            @for (format of dateFormats; track format) {
+              <option [value]="format">
+                {{ date(dateExample, format) }} · {{ format }}
+              </option>
+            }
+          </select></label
+        >
+        <h2>
+          {{ t("smart") }}
+          <button
+            class="help-dot"
+            [hint]="t('SuggestionsHint')"
+            [attr.aria-label]="t('SuggestionsHint')"
+          >
+            i
+          </button>
+        </h2>
+        @for (o of ["Suggestions", "GPS", "Multiple", "reverse"]; track o) {
+          <label
+            ><input
+              type="checkbox"
+              [hint]="t(o + 'Hint')"
+              [(ngModel)]="$any(prefs)[o]"
+              (change)="save()"
+            />
+            {{ t(o) }}</label
+          >
+        }
+        @for (o of ["Gap", "Duration", "Distance"]; track o) {
+          <label
+            >{{ t(o)
+            }}<input
+              type="number"
+              min="0"
+              [hint]="t(o + 'Hint')"
+              [(ngModel)]="$any(prefs)[o]"
+              (change)="save()"
+          /></label>
+        }
+      </section>
+      <div class="settings-stack">
+        @if (me.key; as k) {
+          <section class="card key-card" aria-labelledby="key-heading">
+            <div class="key-head">
+              <span class="key-symbol"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="8" cy="15" r="5" />
+                  <path d="M11.5 11.5 21 2m-4 4 3 3m-6 0 2 2" /></svg
+              ></span>
+              <div>
+                <small>{{
+                  t(k.generated ? "generatedKey" : "importedKey")
+                }}</small>
+                <h2 id="key-heading">{{ k.name }}</h2>
+              </div>
+              <span class="badge key-status" [hint]="t('storedHint')">{{
+                t("stored")
+              }}</span>
+            </div>
+            <dl>
+              <dt>{{ t("permissions") }}</dt>
+              <dd class="permissions">
+                @for (
+                  permission of k.permissions.split(",");
+                  track permission
+                ) {
+                  <code>{{ permission }}</code>
+                }
+              </dd>
+              <dt>{{ t("created") }}</dt>
+              <dd>{{ date(k.created) }}</dd>
+              <dt>{{ t("check") }}</dt>
+              <dd>{{ date(k.checked) }}</dd>
+            </dl>
+            <nav>
+              @if (k.generated) {
+                <button
+                  class="primary"
+                  [hint]="t('rotateHint')"
+                  [disabled]="generating"
+                  (click)="renew = true; consent = false"
+                >
+                  {{ t("Rotate") }}
+                </button>
+              }
+              <button
+                [hint]="t('removeHint')"
+                [disabled]="generating"
+                (click)="key('remove')"
+              >
+                {{ t("Remove") }}
+              </button>
+              @if (k.generated) {
+                <button
+                  class="revoke"
+                  [hint]="t('revokeHint')"
+                  [disabled]="generating"
+                  (click)="key('revoke')"
+                >
+                  {{ t("Revoke") }}
+                </button>
+              }
+            </nav>
+            <small
+              >{{ t("removeHint") }}
+              @if (k.generated) {
+                {{ t("revokeHint") }}
+              }
+            </small>
+          </section>
+        }
+        <section class="card">
+          <h2>
+            {{ t(renew ? "Rotate" : me.key ? "replaceKey" : "Key") }}
+            <button
+              class="help-dot"
+              [hint]="t('keyHint')"
+              [attr.aria-label]="t('keyHint')"
+            >
+              i
+            </button>
+          </h2>
+          <p>{{ t("risk") }}</p>
+          @if (renew) {
+            <p>{{ t("rotateHint") }}</p>
+          }
+          <label
+            ><input type="checkbox" [(ngModel)]="consent" />
+            {{ t("Consent") }}</label
+          >
+          @if (renew) {
+            <nav>
+              <button
+                class="primary"
+                [disabled]="!consent || generating"
+                (click)="key('rotate')"
+              >
+                {{ t("Rotate") }}
+              </button>
+              <button (click)="renew = false; consent = false">
+                {{ t("Cancel") }}
+              </button>
+            </nav>
+          } @else {
+            <button
+              class="primary"
+              [hint]="t('generateHint')"
+              [disabled]="!consent || generating"
+              (click)="key('generate')"
+            >
+              {{ t("Generate") }}
+            </button>
+            <input
+              type="password"
+              autocomplete="off"
+              [(ngModel)]="secret"
+              [placeholder]="t('apiKey')"
+              [hint]="t('importHint')"
+            />
+            <button
+              [disabled]="!consent || !secret || generating"
+              (click)="key('import')"
+              [hint]="t('importHint')"
+            >
+              {{ t("Import") }}
+            </button>
+          }
+        </section>
+        @if (me.admin) {
+          <section class="card">
+            <h2>
+              {{ t("Admin") }}
+              <button
+                class="help-dot"
+                [hint]="t('guardHint')"
+                [attr.aria-label]="t('guardHint')"
+              >
+                i
+              </button>
+            </h2>
+            <label
+              ><input
+                type="checkbox"
+                [checked]="me.guard"
+                (click)="$event.preventDefault(); guard()"
+              />
+              {{ t("Guard") }}</label
+            >
+            @if (unsafe) {
+              <aside>{{ t("unsafe") }}</aside>
+            }
+          </section>
+        }
+      </div>
+    </div>
+  } @else if (pendingView) {
+    <nav>
+      <button (click)="back()">← {{ t("Albums") }}</button>
+      <h1>{{ t("hourglasses") }}</h1>
+      <button (click)="runPendingRefresh()">↻ {{ t("Refresh") }}</button>
+    </nav>
+    <p>{{ t("pendingIntro") }}</p>
+    <nav class="pending-filters">
+      @for (f of ["all", "myPending", "otherPending"]; track f) {
+        <button
+          [class.primary]="pendingFilter === f"
+          [attr.aria-pressed]="pendingFilter === f"
+          (click)="pendingFilter = f"
+        >
+          {{ t(f) }} · {{ filteredPending(f).length }}
+        </button>
+      }
+    </nav>
+    @if (pendingLoading) {
+      <progress class="progress"></progress>
+    } @else {
+      <div class="pending-photos">
+        @for (photo of filteredPending(pendingFilter); track photo.id) {
+          <button
+            class="pending-photo card"
+            (click)="resumePending(photo)"
+            [hint]="t('openPending')"
+          >
+            <img
+              loading="lazy"
+              [src]="'/api/media/' + photo.id + '/small'"
+              alt=""
+            />
+            <span class="hourglass"
+              ><ng-container *ngTemplateOutlet="sand"
+            /></span>
+            <strong>{{ photo.albumName }}</strong>
+            <span>{{ t("decidedBy") }} · {{ photo.name }}</span>
+            <small>{{ date(photo.at) }}</small>
+          </button>
+        } @empty {
+          <p>{{ t("noPending") }}</p>
+        }
+      </div>
+    }
+  } @else if (!album) {
+    <nav>
+      <h1>{{ t("Albums") }}</h1>
+      <input class="search" [placeholder]="t('Search')" [(ngModel)]="query" />
+    </nav>
+    <nav>
+      @for (c of ["All", "Owned", "Shared"]; track c) {
+        <button [class.primary]="category === c" (click)="category = c">
+          {{ t(c) }}
+        </button>
+      }
+      <button (click)="back()">↻ {{ t("Refresh") }}</button>
+    </nav>
+    @if (!status?.enabled) {
+      <small>{{ t("disabled") }} · Immich {{ status?.version }}</small>
+    }
+    <div class="albums">
+      @if (
+        category === "All" &&
+        t("hourglasses").toLowerCase().includes(query.toLowerCase())
+      ) {
+        <button class="album card hourglass-album" (click)="showPending()">
+          <span class="sand-cover">
+            <ng-container *ngTemplateOutlet="sand" />
+            <strong class="sand-count" aria-live="polite">{{
+              pendingLoading ? "…" : pendingPhotos.length
+            }}</strong>
+          </span>
+          <div>
+            <h2>{{ t("hourglasses") }}</h2>
+            <small>{{ t("pendingIntro") }}</small>
+          </div>
+        </button>
+      }
+      @for (a of visible; track a.id) {
+        <div class="album-wrap">
+          <button class="album card" (click)="open(a)">
+            @if (a.cover) {
+              <img
+                loading="lazy"
+                [src]="'/api/media/' + a.cover + '/small'"
+                alt=""
+              />
+            } @else {
+              <span class="empty-cover"></span>
+            }
+            <div>
+              <h2>{{ a.name }}</h2>
+              <small
+                >{{ t(a.role) }} · {{ a.done }} / {{ a.count }} · {{ a.active }}
+                {{ t("people") }}
+                @if (a.blocked) {
+                  · ⚠ {{ a.blocked }}
+                }</small
+              ><progress
+                class="progress"
+                [max]="a.count || 1"
+                [value]="a.done"
+              ></progress>
+            </div>
+          </button>
+          <button
+            class="album-info"
+            [attr.aria-label]="t('Info') + ' · ' + a.name"
+            [hint]="t('albumMembers')"
+            (click)="detailId = a.id; details.showModal()"
+          >
+            <span aria-hidden="true">!</span>
+          </button>
+        </div>
+      } @empty {
+        <p>{{ t("empty") }}</p>
+      }
+    </div>
+    <section class="users">
+      <h2>{{ t("users") }}</h2>
+      <ul>
+        @for (person of users; track $index) {
+          <li class="presence-name">
+            <span class="presence" [class.online]="person.online"></span>
+            <strong>{{ person.name }}</strong>
+            @if (person.me) {
+              <small>({{ t("selfLabel") }})</small>
+            }
+            <small>{{ t(person.online ? "online" : "away") }}</small>
+          </li>
+        }
+      </ul>
+    </section>
+    <dialog
+      #details
+      class="modal"
+      (close)="detailId = null"
+      [attr.aria-label]="t('albumMembers') + ' · ' + (detailAlbum?.name || '')"
+    >
+      <div class="modal-box">
+        @if (detailAlbum; as a) {
+          <small>{{ t("albumMembers") }}</small>
+          <h2>{{ a.name }}</h2>
+          <ul class="member-list">
+            @for (member of a.members; track $index) {
+              <li>
+                <strong>{{ member.name }}</strong><span
+                  class="badge"
+                  [class.badge-primary]="member.role === 'owner'"
+                  >{{
+                    t(member.role === "viewer" ? "viewerRole" : member.role)
+                  }}</span
+                >
+              </li>
+            }
+          </ul>
+        } @else {
+          <p>{{ t("empty") }}</p>
+        }
+        <form ngNoForm method="dialog" class="modal-action">
+          <button>{{ t("Close") }}</button>
+        </form>
+      </div>
+      <form ngNoForm method="dialog" class="modal-backdrop">
+        <button tabindex="-1">{{ t("Close") }}</button>
+      </form>
+    </dialog>
+  } @else {
+    <nav class="album-head">
+      <button (click)="back()">← {{ t("Albums") }}</button>
+      <h1>{{ album.name }}</h1>
+      <div class="album-actions">
+        <button [hint]="t('logHint')" (click)="journal = !journal; pulse()">
+          {{ t(journal ? (review ? "backReview" : "resume") : "journal") }}
+        </button>
+        @if (sync.role === "viewer") {
+          <b>{{ t("viewer") }}</b>
+        } @else if (!review) {
+          <button
+            class="primary"
+            [disabled]="!editable"
+            [hint]="t('finishHint')"
+            (click)="finish()"
+          >
+            {{ t("Finish") }}
+          </button>
+        }
+      </div>
+      <div class="album-progress">
+        <span>{{ rows.length - counts["none"] }} / {{ rows.length }}</span>
+        @for (p of sync.people; track $index) {
+          <small class="presence-name"
+            ><ng-container
+              *ngTemplateOutlet="presence; context: { $implicit: p }"
+            />{{ p.name }} {{ p.vote ? "✓" : "" }}</small
+          >
+        }
+      </div>
+    </nav>
+    @if (!loading && album.count !== rows.length) {
+      <aside>{{ t("partial") }}</aside>
+    }
+    @if (busy || notice) {
+      <small role="status">{{ t(busy ? "pending" : notice) }}</small>
+    }
+    @if (journal) {
+      <section class="card log">
+        <h2>{{ t("journal") }}</h2>
+        <p>{{ t("confirmed") }} · {{ sync.confirmed }}</p>
+        @for (r of entries; track r.id) {
+          <div class="entry">
+            <div class="indicator thumbnail">
+              <img
+                loading="lazy"
+                [src]="'/api/media/' + r.id + '/small'"
+              /><ng-container
+                *ngTemplateOutlet="icons; context: { $implicit: r }"
+              />
+            </div>
+            <div>
+              <b>{{ album.names?.[r.ownerId] }}</b> ·
+              {{ date(r.fileCreatedAt) }}
+              <p>{{ t(reason(r)) }}</p>
+            </div>
+          </div>
+        } @empty {
+          <p>{{ t("noEvents") }}</p>
+        }
+      </section>
+    } @else if (review) {
+      <section class="card summary">
+        <div class="summary-head">
+          <div>
+            <small>{{ album.name }}</small>
+            <h1>{{ t("review") }}</h1>
+          </div>
+          <b>{{ rows.length - counts["none"] }} / {{ rows.length }}</b>
+        </div>
+        <progress
+          class="progress"
+          [max]="rows.length || 1"
+          [value]="rows.length - counts['none']"
+        ></progress>
+        <div class="metrics">
+          @for (f of ["keep", "reject", "none", "blocked"]; track f) {
+            <div [attr.data-state]="f">
+              <strong>{{ counts[f] }}</strong>{{ t(f) }}
+            </div>
+          }
+        </div>
+        <div class="totals">
+          <span
+            >{{ t("mine") }} <b>{{ mineCount }}</b></span
+          >
+          <span
+            >{{ t("queued") }} <b>{{ processing }}</b></span
+          >
+          <span
+            >{{ t("confirmed") }} <b>{{ sync.confirmed }}</b></span
+          >
+        </div>
+        @if (!status?.enabled) {
+          <aside>
+            {{
+              status?.version !== "4.0.1" ? t("unsupported") : t("disabledHelp")
+            }}
+          </aside>
+        }
+        @if (unsafe) {
+          <aside>{{ t("unsafe") }}</aside>
+        }
+        <h2>{{ t("people") }} · {{ votes }} / {{ sync.people?.length }}</h2>
+        @for (p of sync.people; track $index) {
+          <div class="person">
+            <ng-container
+              *ngTemplateOutlet="presence; context: { $implicit: p }"
+            />
+            <b>{{ p.name }}</b>
+            @if (p.vote) {
+              <span class="badge badge-success">✓ {{ t(p.vote) }}</span>
+            }
+            @if (!p.presence.online) {
+              @if (p.presence.expired) {
+                <small>{{ t(p.vote ? "away" : "suspended") }}</small>
+              } @else {
+                <span class="countdown-label">{{
+                  seconds(p) > 0 ? seconds(p) + " s" : t("checking")
+                }}</span>
+              }
+            }
+            @if (p.since) {
+              <small>{{ date(p.since) }}</small>
+            }
+          </div>
+        }
+        <p>{{ t("global") }} {{ t("evolving") }}</p>
+        <nav>
+          <button (click)="review = false; pulse()">{{ t("resume") }}</button>
+          @if (waiting) {
+            <button (click)="vote('cancel')">{{ t("Cancel") }}</button>
+          }
+          <button
+            class="primary"
+            [disabled]="!editable || waiting || processing > 0"
+            [hint]="t('collectiveHint')"
+            (click)="vote('all')"
+          >
+            {{ t(sync.people?.length > 1 ? "collective" : "approve") }}
+          </button>
+          <button
+            [disabled]="!editable || !mineCount || processing > 0"
+            [hint]="t('individualHint')"
+            (click)="vote('mine')"
+          >
+            {{ t("individual") }}
+          </button>
+        </nav>
+      </section>
+    } @else if (group.length) {
+      <nav>
+        <button (click)="compare([])">{{ t("Close") }}</button><label
+          ><input
+            type="checkbox"
+            [hint]="t('syncHint')"
+            [ngModel]="linked"
+            (ngModelChange)="setLinked($event)"
+          />
+          {{ t("Sync") }}</label
+        >
+        <button
+          [disabled]="!editable || !saved.length || group.some(frozen)"
+          [hint]="t('batchHint')"
+          (click)="decide(group, 'batch')"
+        >
+          {{ t("batch") }} · {{ group.length - saved.length }}
+        </button>
+      </nav>
+      <div class="compare">
+        @for (r of group; track r.id) {
+          <section>
+            <div class="indicator frame">
+              <div
+                class="zoom"
+                [class.enlarged]="zoom[r.id] === 2"
+                [attr.data-asset]="r.id"
+                (scroll)="scrollPane($event)"
+                (pointerdown)="startPan($event, r)"
+                (pointermove)="movePan($event)"
+                (pointerup)="endPan()"
+                (pointercancel)="endPan()"
+                (click)="compareZoom($event, r)"
+              >
+                <img
+                  draggable="false"
+                  [class.large]="zoom[r.id] === 2"
+                  [src]="'/api/media/' + r.id + '/preview'"
+                />
+              </div>
+              <ng-container
+                *ngTemplateOutlet="icons; context: { $implicit: r }"
+              />
+            </div>
+            <nav>
+              <span class="badge">{{
+                t(value(r) === "none" ? "untreated" : value(r))
+              }}</span>
+              <button
+                [attr.aria-pressed]="saved.includes(r)"
+                [class.primary]="saved.includes(r)"
+                (click)="toggle(saved, r)"
+              >
+                {{ t(saved.includes(r) ? "deselect" : "Select") }}
+              </button>
+              <button
+                [disabled]="!editable || frozen(r)"
+                [hint]="t('keepHint')"
+                (click)="decide([r], 'keep')"
+              >
+                {{ t("Keep") }}</button><button
+                [disabled]="!editable || frozen(r)"
+                [hint]="t('rejectHint')"
+                (click)="decide([r], 'reject')"
+              >
+                {{ t("Reject") }}
+              </button>
+              <button
+                [hint]="t('infoHint')"
+                (click)="toggleDetails(r)"
+                [attr.aria-expanded]="expanded.has(r.id)"
+              >
+                {{ t("Info") }}
+              </button>
+            </nav>
+            @if (expanded.has(r.id)) {
+              <ng-container
+                *ngTemplateOutlet="photoDetails; context: { $implicit: r }"
+              />
+            }
+          </section>
+        }
+      </div>
+    } @else {
+      <div class="sort-tools">
+        <nav class="sort-filters">
+          @for (f of filters; track f) {
+            <button
+              [class.primary]="filter === f"
+              [class.sand-filter]="f === 'hourglasses'"
+              [attr.aria-pressed]="filter === f"
+              [hint]="t(f + 'FilterHint')"
+              (click)="change(f)"
+            >
+              @if (f === "hourglasses") {
+                <ng-container *ngTemplateOutlet="sand" />
+              }
+              {{ t(f) }} {{ counts[f] }}
+            </button>
+          }
+        </nav>
+        <nav class="mode">
+          @if (grid) {
+            <label
+              ><input
+                type="checkbox"
+                [(ngModel)]="gridDetails"
+                (change)="measureGrid()"
+              />
+              {{ t("showDetails") }}</label
+            >
+          }
+          @if (grid) {
+            <button
+              [hint]="t('selectHint')"
+              [attr.aria-pressed]="touchSelect"
+              [class.primary]="touchSelect"
+              (click)="touchSelect ? clearSelection() : (touchSelect = true)"
+            >
+              {{ t(touchSelect ? "Cancel" : "Select") }}
+            </button>
+          }
+          <button
+            class="switch-view"
+            [hint]="t(grid ? 'sortHint' : 'gridHint')"
+            (click)="mosaic()"
+          >
+            {{ t(grid ? "Sort" : "Grid") }}
+          </button>
+          <button
+            [hint]="t('reverseHint')"
+            [attr.aria-label]="t('reverse')"
+            (click)="prefs.reverse = !prefs.reverse; save()"
+          >
+            {{ prefs.reverse ? "↓" : "↑" }}
+          </button>
+          <button
+            [hint]="t('undoHint')"
+            (click)="undo()"
+            [disabled]="!history.length || !editable"
+          >
+            ↶ {{ t("Undo") }}
+          </button>
+        </nav>
+      </div>
+      @if (selected.length || (grid && touchSelect)) {
+        <nav>
+          {{ t(selecting ? "multipleSelection" : "Selected") }} ·
+          {{ selected.length }}
+          @if (selected.length) {
+            <button (click)="clearSelection()">{{ t("clear") }}</button>
+          }
+          <button
+            [disabled]="selected.length < 2"
+            [hint]="t('compareHint')"
+            (click)="compare(selected)"
+          >
+            {{ t("Compare") }}
+          </button>
+          @for (v of ["keep", "reject", "none"]; track v) {
+            <button
+              [disabled]="
+                !editable || !selected.length || selected.some(frozen)
+              "
+              [hint]="t(v + 'Hint')"
+              (click)="decide(selected, v)"
+            >
+              {{ t(v === "none" ? "Reset" : v) }}
+            </button>
+          }
+        </nav>
+      }
+      @if (
+        (grid || selected.length) && (filter === "keep" || filter === "reject")
+      ) {
+        <nav>
+          <button
+            [disabled]="!editable || list.some(frozen)"
+            (click)="decide(list, 'none')"
+          >
+            {{ t("Reset") }} · {{ t(filter) }}
+          </button>
+        </nav>
+      }
+      @if (grid) {
+        <div
+          class="tiles"
+          (scroll)="measureGrid()"
+          [class.selecting]="selecting"
+        >
+          <div [style.height.px]="height"></div>
+          <div
+            class="cells"
+            [style.grid-template-columns]="'repeat(' + cols + ',1fr)'"
+            [style.top.px]="(offset / cols) * rowHeight"
+          >
+            @for (r of slice; track r.id) {
+              <article [style.height.px]="rowHeight">
+                <div
+                  class="indicator tile-box"
+                  [class.chosen]="selected.includes(r)"
+                >
+                  <ng-container
+                    *ngTemplateOutlet="icons; context: { $implicit: r }"
+                  />
+                  <button
+                    class="tile"
+                    [attr.aria-pressed]="selected.includes(r)"
+                    (click)="tileClick($event, r)"
+                    (pointerdown)="startHold($event, r)"
+                    (pointermove)="holdMove($event)"
+                    (pointerup)="cancelHold()"
+                    (pointercancel)="cancelHold()"
+                    (contextmenu)="touchSelect && $event.preventDefault()"
+                    [attr.aria-label]="t('Open') + ' ' + date(r.fileCreatedAt)"
+                  >
+                    <img
+                      draggable="false"
+                      loading="lazy"
+                      [src]="'/api/media/' + r.id + '/small'"
+                    />
+                  </button>
+                </div>
+                @if (gridDetails) {
+                  <div class="caption">
+                    <p>
+                      {{ t("owner") }} · <b>{{ owner(r) }}</b>
+                    </p>
+                    @if (author(r)) {
+                      <p>{{ t("decidedBy") }} · {{ author(r) }}</p>
+                    }
+                  </div>
+                }
+              </article>
+            }
+          </div>
+        </div>
+      } @else if (current; as r) {
+        @if (suggest.length > 1) {
+          <nav>
+            <button (click)="compare(suggest)">
+              {{ t("Compare") }} · {{ suggest.length }}</button
+            ><button (click)="dismissed = r.id; suggest = []">
+              {{ t("Continue") }}
+            </button>
+          </nav>
+        }
+        <div class="indicator frame">
+          <ng-container *ngTemplateOutlet="icons; context: { $implicit: r }" />
+          <div class="stage" [class.zoomed]="zoom[r.id] === 2">
+            @if (failed) {
+              <p>{{ t("failed") }}</p>
+            } @else if (!r.isImage || video) {
+              <video
+                controls
+                playsinline
+                [src]="
+                  '/api/media/' + (video ? r.livePhotoVideoId : r.id) + '/video'
+                "
+                (error)="failed = true"
+              ></video>
+            } @else {
+              <img
+                draggable="false"
+                [class.large]="zoom[r.id] === 2"
+                [src]="'/api/media/' + r.id + '/preview'"
+                (error)="failed = true"
+                (pointerdown)="down($event, r)"
+                (pointermove)="drag($event)"
+                (pointerup)="up($event, r)"
+                (pointercancel)="start = undefined; dy = 0"
+              />
+            }
+            @if (dy) {
+              <strong
+                [style.opacity]="(dy < 0 ? -dy : dy) / 80"
+                [class.bad]="dy > 0"
+                >{{ dy < 0 ? "✓" : "×" }}</strong
+              >
+            }
+          </div>
+        </div>
+        @if (controls || zoom[r.id] === 2) {
+          <nav class="center">
+            <button (click)="move(-1)">← {{ t("Previous") }}</button>
+            <button
+              class="good"
+              [disabled]="!editable || frozen(r)"
+              [hint]="t('keepHint')"
+              (click)="decide([r], 'keep')"
+            >
+              ↑ {{ t("Keep") }}
+            </button>
+            <button
+              class="bad"
+              [disabled]="!editable || frozen(r)"
+              [hint]="t('rejectHint')"
+              (click)="decide([r], 'reject')"
+            >
+              ↓ {{ t("Reject") }}
+            </button>
+            <button (click)="move(1)">{{ t("Next") }} →</button>
+          </nav>
+          <nav class="center">
+            <span class="badge badge-neutral">{{
+              info?.owner || album.names?.[r.ownerId]
+            }}</span>
+            <time
+              >{{ date(info?.date || r.fileCreatedAt) }}
+              {{ info?.date ? "" : t("fallback") }}</time
+            >
+            <span
+              class="badge decision"
+              [class.badge-success]="value(r) === 'keep'"
+              [class.badge-error]="value(r) === 'reject'"
+              >{{ t(value(r) === "none" ? "untreated" : value(r)) }}</span
+            >
+            @if (author(r) && mark(r).at) {
+              <small>{{ mark(r).name }} · {{ date(mark(r).at) }}</small>
+            }
+          </nav>
+          <nav class="center">
+            <button [hint]="t('infoHint')" (click)="details = !details">
+              {{ t("Info") }}</button><button
+              [hint]="t('zoomHint')"
+              (click)="magnify(r)"
+            >
+              {{ t("Zoom") }}</button
+            ><button [hint]="t('fullHint')" (click)="full()">
+              {{ t("Fullscreen") }}
+            </button>
+            @if (r.livePhotoVideoId) {
+              <button (click)="video = !video">
+                {{ t("Video") }}
+              </button>
+            }
+            <button (click)="toggle(selected, r)">
+              {{ t(selected.includes(r) ? "deselect" : "Select") }}
+            </button>
+            <button
+              [disabled]="!editable || frozen(r)"
+              [hint]="t('noneHint')"
+              (click)="decide([r], 'none')"
+            >
+              {{ t("Reset") }}
+            </button>
+          </nav>
+          @if (details) {
+            <ng-container
+              *ngTemplateOutlet="photoDetails; context: { $implicit: r }"
+            />
+          }
+          @if (!hasKey(r) || mark(r).result) {
+            <aside>{{ t(reason(r)) }}</aside>
+          }
+        }
+      } @else if (!loading) {
+        <p>{{ t(list.length ? "locked" : "empty") }}</p>
+      }
+    }
+  }
+</main>

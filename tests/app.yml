@@ -1,0 +1,10 @@
+services:
+  app:
+    networks: [default,synthetic]
+    environment:
+      IMMICH_URL: http://immich:2283
+      ALLOW_TRASH: "true"
+networks:
+  synthetic:
+    external: true
+    name: ps-synthetic_default

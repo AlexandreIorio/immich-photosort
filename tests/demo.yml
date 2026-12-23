@@ -1,0 +1,42 @@
+name: ps-demo
+services:
+  database:
+    extends: {file: immich.yml, service: database}
+    volumes:
+      - immich-db:/var/lib/postgresql
+  redis:
+    extends: {file: immich.yml, service: redis}
+  immich:
+    extends: {file: immich.yml, service: immich}
+    volumes:
+      - photos:/data
+  sort-db:
+    image: postgres:17-alpine
+    env_file: demo.env
+    environment:
+      POSTGRES_USER: demo
+    volumes:
+      - sort-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "demo"]
+      interval: 3s
+      retries: 20
+  photosort:
+    build: ..
+    env_file: demo.env
+    ports: ["127.0.0.1:32890:8080"]
+    depends_on:
+      sort-db:
+        condition: service_healthy
+    environment:
+      DATABASE: Host=sort-db;Username=demo;Database=demo
+      IMMICH_URL: http://immich:2283
+      KEY_DIR: /keys
+      ALLOW_TRASH: "true"
+    volumes:
+      - keys:/keys
+volumes:
+  keys:
+  photos:
+  sort-db:
+  immich-db:

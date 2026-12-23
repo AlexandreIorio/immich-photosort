@@ -1,0 +1,21 @@
+services:
+  database:
+    image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
+    environment:
+      POSTGRES_PASSWORD: synthetic
+      POSTGRES_USER: postgres
+      POSTGRES_DB: immich
+      POSTGRES_INITDB_ARGS: --data-checksums
+  redis:
+    image: valkey/valkey:9
+  immich:
+    image: ghcr.io/immich-app/immich-server:v4.0.1
+    restart: on-failure
+    environment:
+      DB_PASSWORD: synthetic
+      DB_USERNAME: postgres
+      DB_DATABASE_NAME: immich
+      DB_HOSTNAME: database
+      REDIS_HOSTNAME: redis
+    depends_on: [database,redis]
+    ports: ["127.0.0.1:32883:2283"]

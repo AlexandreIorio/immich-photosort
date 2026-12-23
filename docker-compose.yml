@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: photosort
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-photosort-local}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U photosort"]
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-8090}:8080"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      DATABASE: "${DATABASE:-Host=db;Username=photosort;Password=${POSTGRES_PASSWORD:-photosort-local};Database=photosort}"
+      IMMICH_URL: ${IMMICH_URL:-http://host.docker.internal:2283}
+      IMMICH_CUSTOM_HEADERS: ${IMMICH_CUSTOM_HEADERS:-}
+      IMMICH_CUSTOM_HEADERS_FILE: ${IMMICH_CUSTOM_HEADERS_FILE:-}
+      ALLOW_TRASH: ${ALLOW_TRASH:-false}
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
+      AUDIT_LEVEL: ${AUDIT_LEVEL:-minimal}
+      LOG_LEVEL: ${LOG_LEVEL:-Information}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
+      KEY_DIR: /keys
+    volumes:
+      - keys:/keys
+    healthcheck:
+      test: ["CMD", "dotnet", "backend.dll", "--check"]
+      interval: 20s
+      timeout: 8s
+volumes:
+  keys:
+  data:
