@@ -29,7 +29,12 @@ test("shared album and read-only access", async ({ browser }) => {
     await expect
       .poll(() => cover.evaluate((el) => el.scrollHeight <= el.clientHeight))
       .toBe(true);
-    await page.getByRole("button", { name: "Détails · Vacation" }).click();
+    await expect(cover.locator("h2")).toBeVisible();
+    await expect(cover.locator("small")).toBeVisible();
+    await expect(cover.locator("progress")).toBeVisible();
+    const info = page.getByRole("button", { name: "Détails · Vacation" });
+    await expect(info).toHaveText("!");
+    await info.click();
     const details = page.getByRole("dialog");
     await expect(details.locator("li")).toHaveCount(4);
     for (const [user, role] of [

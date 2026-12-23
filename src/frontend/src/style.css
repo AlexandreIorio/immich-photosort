@@ -763,9 +763,7 @@ button.help-dot {
   max-width: 480px;
 }
 .album-wrap .album {
-  height: auto;
   width: 100%;
-  justify-content: start;
   overflow-wrap: anywhere;
 }
 .empty-cover {
@@ -776,14 +774,18 @@ button.help-dot {
   position: absolute;
   top: 12px;
   right: 12px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border-color: #ffffff80;
   background: #18182cda;
-  border-color: #ffffff40;
-  border-radius: 2rem;
   color: white;
-  padding: 8px 12px;
+  font-size: 1.15rem;
+  font-weight: 750;
+  line-height: 1;
 }
 .modal-backdrop button {
   background: transparent;

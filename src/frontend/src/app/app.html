@@ -511,7 +511,7 @@
         </button>
       }
       @for (a of visible; track a.id) {
-        <article class="album-wrap">
+        <div class="album-wrap">
           <button class="album card" (click)="open(a)">
             @if (a.cover) {
               <img
@@ -543,21 +543,9 @@
             [hint]="t('albumMembers')"
             (click)="detailId = a.id; details.showModal()"
           >
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 11v6M12 7v2" />
-            </svg>
-            {{ t("Info") }}
+            <span aria-hidden="true">!</span>
           </button>
-        </article>
+        </div>
       } @empty {
         <p>{{ t("empty") }}</p>
       }
