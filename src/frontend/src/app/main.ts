@@ -1,0 +1,653 @@
+import "@angular/compiler";
+import {
+  Component,
+  ChangeDetectorRef,
+  inject,
+  HostListener,
+} from "@angular/core";
+import { bootstrapApplication } from "@angular/platform-browser";
+import { FormsModule } from "@angular/forms";
+import { CommonModule } from "@angular/common";
+import { HubConnectionBuilder, HubConnection } from "@microsoft/signalr";
+import { translate } from "./i18n";
+import template from "./app.html";
+
+type Row = {
+  id: string;
+  ownerId: string;
+  fileCreatedAt: string;
+  isImage: boolean;
+  isFavorite: boolean;
+  latitude?: number;
+  longitude?: number;
+  livePhotoVideoId?: string;
+};
+const defaults = () => ({
+  lang: navigator.language.startsWith("fr") ? "fr" : "en",
+  theme: "system",
+  reverse: false,
+  Suggestions: true,
+  Gap: 5,
+  Duration: 60,
+  GPS: true,
+  Distance: 100,
+  Multiple: true,
+});
+@Component({
+  selector: "photo-sort",
+  imports: [FormsModule, CommonModule],
+  template,
+})
+class App {
+  cd = inject(ChangeDetectorRef);
+  prefs = defaults();
+  tab = crypto
+    .getRandomValues(new Uint8Array(16))
+    .reduce((s, b) => s + b.toString(16).padStart(2, "0"), "")
+    .replace(/^(........)(....)(....)(....)/, "$1-$2-$3-$4-");
+  email = "";
+  password = "";
+  secret = "";
+  consent = false;
+  err = "";
+  notice = "";
+  busy = false;
+  offline = false;
+  loading = true;
+  me: any;
+  status: any;
+  album: any;
+  sync: any = {};
+  info: any;
+  albums: any[] = [];
+  settings = false;
+  query = "";
+  category = "All";
+  rows: Row[] = [];
+  list: Row[] = [];
+  selected: Row[] = [];
+  group: Row[] = [];
+  saved: Row[] = [];
+  suggest: Row[] = [];
+  current?: Row;
+  filter = "none";
+  filters = ["all", "none", "keep", "reject", "blocked"];
+  counts: Record<string, number> = {};
+  history: { id: string; rev: number; value: string }[][] = [];
+  grid = false;
+  review = false;
+  summary: any[] = [];
+  details = false;
+  controls = true;
+  linked = false;
+  zoom: Record<string, number> = {};
+  video = false;
+  failed = false;
+  offset = 0;
+  cols = 4;
+  connection?: HubConnection;
+  sequence = 0;
+  timer = 0;
+  t = (key: string) => translate(this.prefs.lang, key);
+  mark = (r: Row) => this.sync.marks?.[r.id] || {};
+  value = (r: Row) => this.mark(r).value || "none";
+  heart = (r: Row) =>
+    r.isFavorite ? "♥" : r.ownerId === this.me.user ? "♡" : "♡?";
+  hasKey = (r: Row) => this.sync.owners?.includes(r.ownerId);
+  get height() {
+    return 160 * Math.ceil(this.list.length / this.cols);
+  }
+  get problems() {
+    return this.rows.filter((r) => this.mark(r).blocked);
+  }
+  get mineCount() {
+    return this.summary.filter((i) => this.sync.marks[i.id]?.mine).length;
+  }
+  get votes() {
+    return this.sync.people?.filter((p: any) => p.vote).length;
+  }
+  get unknown() {
+    return this.rows.filter(
+      (r) => this.value(r) === "reject" && this.heart(r) === "♡?",
+    ).length;
+  }
+  get editable() {
+    return (
+      ["owner", "editor"].includes(this.sync.role) &&
+      !this.offline &&
+      !this.busy
+    );
+  }
+  get waiting() {
+    return this.sync.people?.find((p: any) => p.me && p.vote);
+  }
+  get unsafe() {
+    return !this.me?.guard || !this.status?.trash;
+  }
+  get slice() {
+    return this.list.slice(this.offset, this.offset + this.cols * 10);
+  }
+  async api(path: string, data?: unknown) {
+    let res: Response;
+    try {
+      res = await fetch(
+        "/api/" + path,
+        data === undefined
+          ? {}
+          : {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+              },
+              body: JSON.stringify(data),
+            },
+      );
+    } catch {
+      this.offline = true;
+      throw Error("offline");
+    }
+    const json = await res.text();
+    const obj = json ? JSON.parse(json) : null;
+    if (!res.ok) {
+      if (res.status === 401) {
+        if (!this.me && path === "me") return Promise.reject(Error("initial"));
+        this.me = null;
+        this.album = null;
+        void this.connection?.stop();
+      }
+      throw Error(obj?.error || "remote");
+    }
+    return obj;
+  }
+  async run(fn: () => Promise<void>) {
+    this.err = "";
+    try {
+      await fn();
+    } catch (e) {
+      this.err =
+        e instanceof Error && /^[a-z]+$/.test(e.message) ? e.message : "remote";
+    } finally {
+      if (this.err === "initial") this.err = "";
+      this.loading = false;
+      this.cd.markForCheck();
+    }
+  }
+  ngOnInit() {
+    this.init();
+    setInterval(() => {
+      if (this.me && !this.busy)
+        this.run(async () => {
+          if (this.album) await this.refresh();
+          else if (this.offline) await this.home();
+        });
+    }, 8000);
+  }
+  init() {
+    this.run(async () => {
+      this.status = await this.api("status");
+      this.err = "";
+      await this.home();
+      if (!this.me) return;
+      if (!this.connection || this.connection.state === "Disconnected") {
+        const c = (this.connection = new HubConnectionBuilder()
+          .withUrl("/updates")
+          .withAutomaticReconnect()
+          .build());
+        c.on("refresh", () => {
+          clearTimeout(this.timer);
+          this.timer = window.setTimeout(
+            () =>
+              this.run(async () => {
+                if (this.album) await this.refresh();
+                else if (!this.settings && this.me) await this.home();
+              }),
+            130,
+          );
+        });
+        c.onreconnected(() => this.reconnect());
+        await c.start().catch(() => {});
+      }
+    });
+  }
+  @HostListener("window:offline") lost() {
+    this.offline = true;
+  }
+  @HostListener("window:online") reconnect() {
+    if (this.album) this.open(this.album, true);
+    else this.init();
+  }
+  async home() {
+    this.album = null;
+    this.settings = false;
+    this.group = [];
+    this.review = false;
+    this.notice = "";
+    this.secret = "";
+    this.consent = false;
+    this.me = await this.api("me");
+    if (!this.me) return;
+    this.prefs = { ...defaults(), ...this.me.prefs };
+    this.theme();
+    this.albums = await this.api("albums");
+    this.offline = false;
+  }
+  back() {
+    this.run(async () => {
+      if (this.album) await this.release();
+      await this.home();
+    });
+  }
+  login() {
+    this.run(async () => {
+      let password = this.password;
+      this.password = "";
+      await this.api("login", { email: this.email, password });
+      this.init();
+    });
+  }
+  logout() {
+    this.run(async () => {
+      try {
+        await this.api("logout", {});
+      } finally {
+        location.reload();
+      }
+    });
+  }
+  theme() {
+    document.documentElement.lang = this.prefs.lang;
+    document.documentElement.dataset["theme"] =
+      this.prefs.theme === "system" ? "" : this.prefs.theme;
+  }
+  save() {
+    this.theme();
+    this.run(async () => {
+      await this.api("preferences", this.prefs);
+      if (this.album) this.build();
+    });
+  }
+  guard() {
+    if (this.me.guard && !confirm(this.t("unsafe"))) return;
+    this.run(async () => {
+      await this.api("guard/" + !this.me.guard, {});
+      this.me = await this.api("me");
+    });
+  }
+  key(mode: string) {
+    this.run(async () => {
+      let data = { secret: this.secret, consent: this.consent };
+      this.secret = "";
+      let result = await this.api("key/" + mode, data);
+      if (result?.warning && confirm(result.warning + " — " + this.t("extra")))
+        await this.api("key/" + mode, { ...data, accept: result.warning });
+      this.me = await this.api("me");
+      this.consent = false;
+    });
+  }
+  get visible() {
+    return this.albums.filter(
+      (a) =>
+        a.name.toLowerCase().includes(this.query.toLowerCase()) &&
+        (this.category === "All" ||
+          (this.category === "Owned" ? a.role === "owner" : a.shared)),
+    );
+  }
+  open(a: any, resume = false) {
+    this.run(async () => {
+      this.loading = true;
+      this.album = a;
+      this.sync = {};
+      this.review = false;
+      this.group = [];
+      this.selected = [];
+      this.history = [];
+      this.offset = 0;
+      this.grid = false;
+      this.rows = [];
+      this.list = [];
+      this.notice = "";
+      if (!resume) {
+        this.filter = "none";
+        this.current = undefined;
+      }
+      const data = await this.api("album/" + a.id);
+      if (this.album !== a) return;
+      this.rows = data.rows;
+      for (const r of this.rows)
+        if (!/(Z|[+-]\d\d:?\d\d)$/.test(r.fileCreatedAt))
+          r.fileCreatedAt += "Z";
+      a.names = data.names;
+      await this.refresh();
+      await this.refresh();
+    });
+  }
+  owners() {
+    return [...new Set(this.rows.map((r) => r.ownerId))];
+  }
+  async release() {
+    await this.api("sync/" + this.album.id, { tab: this.tab, owners: [] });
+  }
+  async refresh() {
+    if (!this.album) return;
+    const seq = ++this.sequence,
+      a = this.album;
+    const data = await this.api("sync/" + a.id, {
+      tab: this.tab,
+      owners: this.owners(),
+      id:
+        !this.grid &&
+        !this.group.length &&
+        !this.review &&
+        this.filter === "none"
+          ? this.current?.id
+          : null,
+    });
+    if (this.album !== a || seq !== this.sequence) return;
+    this.rows = this.rows.filter((r) => data.marks[r.id]);
+    this.group = this.group.filter((r) => data.marks[r.id]);
+    this.selected = this.selected.filter((r) => data.marks[r.id]);
+    this.saved = this.saved.filter((r) => data.marks[r.id]);
+    const before = this.current;
+    this.sync = data;
+    this.me.guard = data.guard;
+    this.offline = false;
+    this.build();
+    if (
+      before !== this.current &&
+      this.current &&
+      this.filter === "none" &&
+      this.editable
+    )
+      this.pulse();
+  }
+  build() {
+    const index = this.current ? this.list.indexOf(this.current) : 0;
+    const matches = (r: Row, f: string) =>
+      f === "all" ||
+      (f === "blocked" ? this.mark(r).blocked : this.value(r) === f);
+    for (const f of this.filters)
+      this.counts[f] = this.rows.filter((r) => matches(r, f)).length;
+    this.list = this.rows
+      .filter((r) => matches(r, this.filter))
+      .sort(
+        (a, b) =>
+          (Date.parse(a.fileCreatedAt) - Date.parse(b.fileCreatedAt) ||
+            a.id.localeCompare(b.id)) * (this.prefs.reverse ? -1 : 1),
+      );
+    if (this.grid || this.group.length) return;
+    const free = (r: Row) =>
+      this.filter !== "none" ||
+      !this.mark(r).locked ||
+      this.sync.role === "viewer";
+    if (
+      !this.current ||
+      !this.list.includes(this.current) ||
+      !free(this.current)
+    ) {
+      this.show(
+        this.list.slice(Math.max(index, 0)).find(free) || this.list.find(free),
+      );
+    } else this.suggestions();
+  }
+  show(r?: Row) {
+    this.current = r;
+    this.details = false;
+    this.info = null;
+    this.zoom = {};
+    this.video = false;
+    this.failed = false;
+    this.controls = true;
+    this.suggestions();
+    if (r)
+      this.run(async () => {
+        const info = await this.api("info/" + r.id);
+        if (this.current === r) this.info = info;
+      });
+  }
+  pick(r: Row) {
+    this.grid = false;
+    this.show(r);
+    this.pulse();
+  }
+  pulse() {
+    this.run(() => this.refresh());
+  }
+  change(f: string) {
+    this.filter = f;
+    this.offset = 0;
+    this.selected = [];
+    this.build();
+    this.pulse();
+  }
+  move(n: number) {
+    if (!this.current) return;
+    let i = this.list.indexOf(this.current) + n;
+    while (
+      this.list[i] &&
+      this.mark(this.list[i]).locked &&
+      this.filter === "none"
+    )
+      i += n;
+    if (this.list[i]) this.pick(this.list[i]);
+  }
+  mosaic() {
+    this.cols = Math.max(
+      2,
+      Math.floor((Math.min(innerWidth, 1200) - 40) / 155),
+    );
+    this.grid = !this.grid;
+    if (this.grid) {
+      const top =
+        Math.floor(Math.max(0, this.list.indexOf(this.current!)) / this.cols) *
+        160;
+      setTimeout(() => {
+        const el = document.querySelector(".tiles");
+        if (el) el.scrollTop = top;
+      });
+    } else this.build();
+    this.pulse();
+  }
+  scroll(e: Event) {
+    this.offset =
+      Math.max(0, Math.floor((e.target as HTMLElement).scrollTop / 160) - 1) *
+      this.cols;
+  }
+  toggle(arr: Row[], r: Row) {
+    const i = arr.indexOf(r);
+    if (i < 0) arr.push(r);
+    else arr.splice(i, 1);
+  }
+  compare(rows: Row[]) {
+    this.group = [...rows];
+    this.saved = [];
+    this.zoom = {};
+    this.pulse();
+  }
+  magnify(r: Row) {
+    const n = this.zoom[r.id] === 2 ? 1 : 2;
+    for (const x of this.linked && this.group.length ? this.group : [r])
+      this.zoom[x.id] = n;
+  }
+  dismissed = "";
+  suggestions() {
+    this.suggest = [];
+    if (this.dismissed === this.current?.id) return;
+    const p = this.prefs,
+      r = this.current;
+    if (!r || !p.Suggestions) return;
+    let last = Date.parse(r.fileCreatedAt),
+      start = last,
+      anchor: Row | undefined;
+    for (const x of this.list.slice(this.list.indexOf(r))) {
+      if (!p.Multiple && x.ownerId !== r.ownerId) continue;
+      const time = Date.parse(x.fileCreatedAt);
+      if (
+        !Number.isFinite(time) ||
+        Math.abs(time - last) > p.Gap * 1000 ||
+        Math.abs(time - start) > p.Duration * 1000
+      )
+        break;
+      if (p.GPS && x.latitude != null && x.longitude != null) {
+        anchor ??= x;
+        const rad = Math.PI / 180;
+        const d =
+          12742000 *
+          Math.asin(
+            Math.sqrt(
+              Math.sin(((x.latitude - anchor.latitude!) * rad) / 2) ** 2 +
+                Math.cos(anchor.latitude! * rad) *
+                  Math.cos(x.latitude * rad) *
+                  Math.sin(((x.longitude - anchor.longitude!) * rad) / 2) ** 2,
+            ),
+          );
+        if (d > p.Distance) break;
+      }
+      this.suggest.push(x);
+      last = time;
+    }
+  }
+  items(rows: Row[], value: string) {
+    return rows.map((r) => ({
+      id: r.id,
+      rev: this.mark(r).rev || 0,
+      value:
+        value === "batch"
+          ? this.saved.includes(r)
+            ? "keep"
+            : "reject"
+          : value,
+    }));
+  }
+  decide(rows: Row[], value: string) {
+    if (!rows.length || !this.editable) return;
+    if (
+      ((value === "none" && rows.length > 1) || value === "batch") &&
+      !confirm(
+        this.t("global") +
+          " " +
+          this.t("Reject") +
+          " " +
+          (value === "batch" ? rows.length - this.saved.length : rows.length),
+      )
+    )
+      return;
+    this.notice = rows.some(
+      (r) =>
+        r.isFavorite &&
+        (value === "reject" || (value === "batch" && !this.saved.includes(r))),
+    )
+      ? "favorite"
+      : rows.some((r) => !this.hasKey(r) && value === "reject")
+        ? "missing"
+        : "";
+    this.action("edit", this.items(rows, value));
+  }
+  undo() {
+    if (this.history.length) this.action("edit", this.history.pop()!, true);
+  }
+  finish() {
+    this.summary = this.items(
+      this.rows.filter((r) => this.value(r) === "reject"),
+      "reject",
+    );
+    this.review = true;
+    this.pulse();
+  }
+  vote(mode: string) {
+    if (
+      mode === "cancel" ||
+      confirm(this.t("global") + " " + this.t("approve") + " ?")
+    )
+      this.action(mode, this.summary);
+  }
+  action(
+    mode: string,
+    items: { id: string; rev: number; value: string }[],
+    undo = false,
+  ) {
+    if (!this.editable) return;
+    this.busy = true;
+    this.run(async () => {
+      try {
+        const old = items.map((i) => ({
+          ...i,
+          value: this.sync.marks[i.id]?.value || "none",
+        }));
+        const revs = await this.api("action/" + this.album.id + "/" + mode, {
+          items,
+        });
+        if (mode === "edit" && !undo)
+          this.history.push(old.map((x, i) => ({ ...x, rev: revs[i] })));
+        this.selected = [];
+        this.review = mode === "all";
+        this.notice ||= "save";
+      } finally {
+        this.busy = false;
+        await this.refresh();
+      }
+    });
+  }
+  full() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  }
+  start?: PointerEvent;
+  dy = 0;
+  lastTap = 0;
+  down(e: PointerEvent, r: Row) {
+    if (!e.isPrimary || this.zoom[r.id] === 2) {
+      this.start = undefined;
+      return;
+    }
+    this.start = e;
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  drag(e: PointerEvent) {
+    if (this.start) this.dy = e.clientY - this.start.clientY;
+  }
+  up(e: PointerEvent, r: Row) {
+    const a = this.start;
+    this.start = undefined;
+    this.dy = 0;
+    if (!a) return;
+    const x = e.clientX - a.clientX,
+      y = e.clientY - a.clientY;
+    if (Math.max(Math.abs(x), Math.abs(y)) < 10) {
+      if (e.timeStamp - this.lastTap < 300) this.magnify(r);
+      else if (e.timeStamp - a.timeStamp > 500) this.details = true;
+      else this.controls = !this.controls;
+      this.lastTap = e.timeStamp;
+    } else if (Math.abs(x) > Math.abs(y) && Math.abs(x) > 65)
+      this.move(x < 0 ? 1 : -1);
+    else if (Math.abs(y) > Math.abs(x) && Math.abs(y) > 75)
+      this.decide([r], y < 0 ? "keep" : "reject");
+  }
+  @HostListener("window:keydown", ["$event"]) keyboard(e: KeyboardEvent) {
+    const r = this.current;
+    if (
+      !r ||
+      !this.album ||
+      this.grid ||
+      this.review ||
+      this.group.length ||
+      this.zoom[r.id] === 2 ||
+      /INPUT|SELECT|VIDEO|TEXTAREA/.test((e.target as HTMLElement).tagName)
+    )
+      return;
+    if (e.ctrlKey && e.key === "z") this.undo();
+    else if (e.key === "ArrowLeft") this.move(-1);
+    else if (e.key === "ArrowRight") this.move(1);
+    else if (e.key === "ArrowUp" || e.key === "ArrowDown")
+      this.decide([r], e.key === "ArrowUp" ? "keep" : "reject");
+    else if (e.key === "i") this.details = !this.details;
+    else if (e.key === "f") this.full();
+    else if (e.key === " ") {
+      const v = document.querySelector("video");
+      if (v) v.paused ? v.play() : v.pause();
+    } else return;
+    e.preventDefault();
+  }
+}
+bootstrapApplication(App);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");

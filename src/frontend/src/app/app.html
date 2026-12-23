@@ -1,0 +1,470 @@
+<header>
+  <button class="brand" (click)="me && back()">
+    <img width="32" src="/icon.svg" />PhotoSort
+  </button>
+  @if (me) {
+    <span>{{ me.name }}</span><button
+      (click)="settings ? back() : (settings = true)"
+      [hidden]="album"
+    >
+      {{ t(settings ? "Albums" : "Settings") }}</button
+    ><button (click)="logout()">{{ t("Logout") }}</button>
+  }
+</header>
+<main>
+  @if (err || offline) {
+    <aside role="alert">
+      {{ t(offline ? "offline" : err) }}
+      <button (click)="reconnect()">{{ t("Retry") }}</button>
+    </aside>
+  }
+  @if (loading) {
+    <progress class="progress"></progress>
+  }
+  @if (!me) {
+    <form class="card login" (submit)="login(); $event.preventDefault()">
+      <img src="/icon.svg" width="58" />
+      <h1>PhotoSort</h1>
+      <small>Immich {{ status?.version }}</small>
+      <label
+        >{{ t("Email")
+        }}<input
+          type="email"
+          required
+          name="email"
+          autocomplete="username"
+          [(ngModel)]="email"
+      /></label>
+      <label
+        >{{ t("Password")
+        }}<input
+          type="password"
+          required
+          name="password"
+          autocomplete="current-password"
+          [(ngModel)]="password"
+      /></label>
+      <button class="primary" [disabled]="status?.login === false">
+        {{ t("Login") }}
+      </button>
+    </form>
+  } @else if (settings) {
+    <h1>{{ t("Settings") }}</h1>
+    <div class="settings">
+      <section class="card">
+        <h2>{{ t("Language") }} · {{ t("Theme") }}</h2>
+        <select [(ngModel)]="prefs.lang" (change)="save()">
+          <option value="fr">Français</option>
+          <option value="en">English</option>
+        </select>
+        <select [(ngModel)]="prefs.theme" (change)="save()">
+          @for (o of ["system", "light", "dark"]; track o) {
+            <option [value]="o">{{ t(o) }}</option>
+          }
+        </select>
+        <h2>{{ t("Compare") }}</h2>
+        @for (o of ["Suggestions", "GPS", "Multiple", "reverse"]; track o) {
+          <label
+            ><input
+              type="checkbox"
+              [(ngModel)]="$any(prefs)[o]"
+              (change)="save()"
+            />
+            {{ t(o) }}</label
+          >
+        }
+        @for (o of ["Gap", "Duration", "Distance"]; track o) {
+          <label
+            >{{ t(o)
+            }}<input
+              type="number"
+              min="0"
+              [(ngModel)]="$any(prefs)[o]"
+              (change)="save()"
+          /></label>
+        }
+      </section>
+      <section class="card">
+        <h2>{{ t("Key") }}</h2>
+        @if (me.key; as k) {
+          <strong
+            >{{ k.name }} · {{ t(k.generated ? "Generate" : "Import") }}</strong
+          >{{ k.permissions
+          }}<small
+            >{{ t("created") }} {{ k.created | date: "short" }} ·
+            {{ t("check") }} {{ k.checked | date: "short" }}</small
+          >
+          <nav>
+            <button (click)="key('remove')">{{ t("Remove") }}</button>
+            @if (k.generated) {
+              <button (click)="key('revoke')">
+                {{ t("Revoke") }}
+              </button>
+            }
+          </nav>
+        }
+        <p>{{ t("risk") }}</p>
+        <label
+          ><input type="checkbox" [(ngModel)]="consent" />
+          {{ t("Consent") }}</label
+        >
+        <button class="primary" [disabled]="!consent" (click)="key('generate')">
+          {{ t("Generate") }}
+        </button>
+        @if (me.key?.generated) {
+          <button [disabled]="!consent" (click)="key('rotate')">
+            {{ t("Rotate") }}
+          </button>
+        }
+        <input
+          type="password"
+          autocomplete="off"
+          [(ngModel)]="secret"
+          placeholder="API key"
+        />
+        <button [disabled]="!consent || !secret" (click)="key('import')">
+          {{ t("Import") }}
+        </button>
+        @if (me.admin) {
+          <h2>{{ t("Admin") }}</h2>
+          <label
+            ><input
+              type="checkbox"
+              [checked]="me.guard"
+              (click)="$event.preventDefault(); guard()"
+            />
+            {{ t("Guard") }}</label
+          >
+          <aside>{{ t("unsafe") }}</aside>
+        }
+      </section>
+    </div>
+  } @else if (!album) {
+    <nav>
+      <h1>{{ t("Albums") }}</h1>
+      <input class="search" [placeholder]="t('Search')" [(ngModel)]="query" />
+    </nav>
+    <nav>
+      @for (c of ["All", "Owned", "Shared"]; track c) {
+        <button [class.primary]="category === c" (click)="category = c">
+          {{ t(c) }}
+        </button>
+      }
+      <button (click)="back()">↻ {{ t("Refresh") }}</button>
+    </nav>
+    @if (!status?.enabled) {
+      <small>{{ t("disabled") }} · Immich {{ status?.version }}</small>
+    }
+    <div class="albums">
+      @for (a of visible; track a.id) {
+        <button class="album card" (click)="open(a)">
+          @if (a.cover) {
+            <img loading="lazy" [src]="'/api/media/' + a.cover + '/small'" />
+          }
+          <div>
+            <h2>{{ a.name }}</h2>
+            <small
+              >{{ t(a.role) }} · {{ a.done }} / {{ a.count }} · {{ a.active }}
+              {{ t("people") }}
+              @if (a.blocked) {
+                · ⚠ {{ a.blocked }}
+              }</small
+            ><progress
+              class="progress"
+              [max]="a.count || 1"
+              [value]="a.done"
+            ></progress>
+          </div>
+        </button>
+      } @empty {
+        <p>{{ t("empty") }}</p>
+      }
+    </div>
+  } @else {
+    <nav>
+      <button (click)="back()">← {{ t("Albums") }}</button>
+      <h2>{{ album.name }}</h2>
+      @if (sync.role === "viewer") {
+        <b>{{ t("viewer") }}</b>
+      } @else {
+        <button class="primary" [disabled]="!editable" (click)="finish()">
+          {{ t("Finish") }}
+        </button>
+      }
+      <span>{{ rows.length - counts["none"] }} / {{ rows.length }}</span>
+      @for (p of sync.people; track $index) {
+        <small>{{ p.name }} {{ p.vote ? "✓" : p.left ? "●" : "○" }}</small>
+      }
+    </nav>
+    @if (!loading && album.count !== rows.length) {
+      <aside>{{ t("partial") }}</aside>
+    }
+    @if (busy || notice) {
+      <small role="status">{{ t(busy ? "pending" : notice) }}</small>
+    }
+    @if (review) {
+      <section class="card">
+        <h1>{{ t("review") }}</h1>
+        <p>{{ t("confirmed") }} · {{ sync.confirmed }}</p>
+        @for (f of filters; track f) {
+          <p>{{ t(f) }} · {{ counts[f] }}</p>
+        }
+        <p>{{ t("mine") }} · {{ mineCount }}</p>
+        @for (r of problems; track r.id) {
+          <small
+            >{{ r.fileCreatedAt | date: "short" }} ·
+            {{
+              t(mark(r).result || (!hasKey(r) ? "missing" : "restricted"))
+            }}</small
+          >
+        }
+        @if (unknown) {
+          <p>♡? {{ t("unknown") }} · {{ unknown }}</p>
+        }
+        <aside>
+          {{ t("global") }} {{ t("evolving") }}
+          @if (!status?.enabled) {
+            {{ t("disabled") }}
+          }
+          @if (unsafe) {
+            {{ t("unsafe") }}
+          }
+        </aside>
+        <h2>{{ t("people") }} · {{ votes }} / {{ sync.people?.length }}</h2>
+        @for (p of sync.people; track $index) {
+          <p>
+            {{ p.name }} ·
+            {{
+              p.vote
+                ? "✓ " + t(p.vote)
+                : p.left
+                  ? p.left +
+                    "
+      s"
+                  : t("disconnected")
+            }}
+            {{ p.since | date: "shortTime" }}
+          </p>
+        }
+        <nav>
+          <button (click)="review = false; pulse()">{{ t("resume") }}</button>
+          @if (waiting) {
+            <button (click)="vote('cancel')">{{ t("Cancel") }}</button>
+          }
+          <button
+            class="primary"
+            [disabled]="!editable || waiting"
+            (click)="vote('all')"
+          >
+            {{ t(sync.people?.length > 1 ? "collective" : "approve") }}
+          </button>
+          <button [disabled]="!editable || !mineCount" (click)="vote('mine')">
+            {{ t("individual") }}
+          </button>
+        </nav>
+      </section>
+    } @else if (group.length) {
+      <nav>
+        <button (click)="compare([])">{{ t("Close") }}</button><label
+          ><input type="checkbox" [(ngModel)]="linked" /> {{ t("Sync") }}</label
+        >
+        <button
+          [disabled]="!editable || !saved.length"
+          (click)="decide(group, 'batch')"
+        >
+          {{ t("batch") }} · {{ group.length - saved.length }}
+        </button>
+      </nav>
+      <div class="compare">
+        @for (r of group; track r.id) {
+          <section>
+            <div class="zoom">
+              <img
+                [class.large]="zoom[r.id] === 2"
+                [src]="'/api/media/' + r.id + '/preview'"
+                (click)="magnify(r)"
+              />
+            </div>
+            <nav>
+              <label
+                ><input
+                  type="checkbox"
+                  [checked]="saved.includes(r)"
+                  (change)="toggle(saved, r)"
+                />
+                {{ heart(r) }} {{ t(value(r)) }}</label
+              ><button [disabled]="!editable" (click)="decide([r], 'keep')">
+                {{ t("Keep") }}</button
+              ><button [disabled]="!editable" (click)="decide([r], 'reject')">
+                {{ t("Reject") }}
+              </button>
+            </nav>
+          </section>
+        }
+      </div>
+    } @else {
+      <nav>
+        @for (f of filters; track f) {
+          <button [class.primary]="filter === f" (click)="change(f)">
+            {{ t(f) }} {{ counts[f] }}
+          </button>
+        }
+        <button (click)="mosaic()">{{ t(grid ? "Sort" : "Grid") }}</button>
+        <button
+          [title]="t('reverse')"
+          (click)="prefs.reverse = !prefs.reverse; save()"
+        >
+          {{ prefs.reverse ? "↓" : "↑" }}
+        </button>
+        <button (click)="undo()" [disabled]="!history.length || !editable">
+          ↶ {{ t("Undo") }}
+        </button>
+      </nav>
+      @if (selected.length || grid) {
+        <nav>
+          {{ t("Selected") }} · {{ selected.length }}
+          <button [disabled]="selected.length < 2" (click)="compare(selected)">
+            {{ t("Compare") }}
+          </button>
+          @for (v of ["keep", "reject", "none"]; track v) {
+            <button
+              [disabled]="!editable || !selected.length"
+              (click)="decide(selected, v)"
+            >
+              {{ t(v === "none" ? "Reset" : v) }}
+            </button>
+          }
+          @if (filter === "keep" || filter === "reject") {
+            <button [disabled]="!editable" (click)="decide(list, 'none')">
+              {{ t("Reset") }} · {{ t(filter) }}
+            </button>
+          }
+        </nav>
+      }
+      @if (grid) {
+        <div class="tiles" (scroll)="scroll($event)">
+          <div [style.height.px]="height"></div>
+          <div
+            class="cells"
+            [style.grid-template-columns]="'repeat(' + cols + ',1fr)'"
+            [style.top.px]="(offset / cols) * 160"
+          >
+            @for (r of slice; track r.id) {
+              <article>
+                <img
+                  loading="lazy"
+                  [src]="'/api/media/' + r.id + '/small'"
+                  (click)="pick(r)"
+                /><label
+                  ><input
+                    type="checkbox"
+                    [checked]="selected.includes(r)"
+                    (change)="toggle(selected, r)"
+                  />
+                  {{ mark(r).locked ? "🔒" : "" }}{{ heart(r) }}
+                  {{ t(value(r)) }}</label
+                >
+              </article>
+            }
+          </div>
+        </div>
+      } @else if (current; as r) {
+        @if (suggest.length > 1) {
+          <nav>
+            <button (click)="compare(suggest)">
+              {{ t("Compare") }} · {{ suggest.length }}</button
+            ><button (click)="dismissed = r.id; suggest = []">
+              {{ t("Continue") }}
+            </button>
+          </nav>
+        }
+        <div class="stage" [class.zoomed]="zoom[r.id] === 2">
+          @if (failed) {
+            <p>{{ t("failed") }}</p>
+          } @else if (!r.isImage || video) {
+            <video
+              controls
+              playsinline
+              [src]="
+                '/api/media/' + (video ? r.livePhotoVideoId : r.id) + '/video'
+              "
+              (error)="failed = true"
+            ></video>
+          } @else {
+            <img
+              draggable="false"
+              [class.large]="zoom[r.id] === 2"
+              [src]="'/api/media/' + r.id + '/preview'"
+              (error)="failed = true"
+              (pointerdown)="down($event, r)"
+              (pointermove)="drag($event)"
+              (pointerup)="up($event, r)"
+              (pointercancel)="start = undefined; dy = 0"
+            />
+          }
+          @if (dy) {
+            <strong
+              [style.opacity]="(dy < 0 ? -dy : dy) / 80"
+              [class.bad]="dy > 0"
+              >{{ dy < 0 ? "✓" : "×" }}</strong
+            >
+          }
+        </div>
+        @if (controls || zoom[r.id] === 2) {
+          <nav class="center">
+            <button (click)="move(-1)">← {{ t("Previous") }}</button>
+            <button
+              class="good"
+              [disabled]="!editable"
+              (click)="decide([r], 'keep')"
+            >
+              ↑ {{ t("Keep") }}
+            </button>
+            <button
+              class="bad"
+              [disabled]="!editable"
+              (click)="decide([r], 'reject')"
+            >
+              ↓ {{ t("Reject") }}
+            </button>
+            <button (click)="move(1)">{{ t("Next") }} →</button>
+          </nav>
+          <nav class="center">
+            {{ heart(r) }} {{ info?.owner || album.names?.[r.ownerId] }} ·
+            {{ info?.date || r.fileCreatedAt | date: "medium" }}
+            {{ info?.date ? "" : t("fallback") }} · {{ t(value(r)) }}
+            {{ mark(r).name }}
+            {{ mark(r).at | date: "short" }}
+            <button (click)="details = !details">{{ t("Info") }}</button><button
+              (click)="magnify(r)"
+            >
+              {{ t("Zoom") }}</button
+            ><button (click)="full()">{{ t("Fullscreen") }}</button>
+            @if (r.livePhotoVideoId) {
+              <button (click)="video = !video">
+                {{ t("Video") }}
+              </button>
+            }
+            <button (click)="toggle(selected, r)">
+              {{ selected.includes(r) ? "✓" : "" }}{{ t("Select") }}
+            </button>
+            <button [disabled]="!editable" (click)="decide([r], 'none')">
+              {{ t("Reset") }}
+            </button>
+          </nav>
+          @if (details) {
+            <p>
+              {{ info?.albums?.join(" · ") }} · {{ t("Key") }}
+              {{ t(hasKey(r) ? "ready" : "missing") }}
+            </p>
+          }
+          @if (!hasKey(r) || mark(r).result) {
+            <aside>{{ t(mark(r).result || "missing") }}</aside>
+          }
+        }
+      } @else if (!loading) {
+        <p>{{ t(list.length ? "locked" : "empty") }}</p>
+      }
+    }
+  }
+</main>

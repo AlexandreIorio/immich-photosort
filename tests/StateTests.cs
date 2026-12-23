@@ -1,0 +1,57 @@
+public class StateTests
+{
+    readonly Guid a = Guid.NewGuid(), b = Guid.NewGuid(), c = Guid.NewGuid(), x = Guid.NewGuid(), y = Guid.NewGuid();
+    readonly Session julien = new("j", "Julien", "", DateTime.MaxValue), marie = new("m", "Marie", "", DateTime.MaxValue), paul = new("p", "Paul", "", DateTime.MaxValue);
+    State s = null!;
+    [SetUp]
+    public void Setup()
+    {
+        s = new();
+        s.Replace("j", new(Guid.NewGuid(), "test", "asset.delete", "", true, State.Now, State.Now));
+    }
+    [Test]
+    public void DirectDependenciesOnly()
+    {
+        s.Edit(b, x, 0, "j", marie, "reject", false);
+        s.Edit(c, y, 0, "j", paul, "reject", false);
+        s.Vote(a, julien, "all", new() { { x, 1 } }, [x]);
+        Assert.That(s.Jobs, Is.Empty);
+        s.Vote(b, marie, "all", new() { { x, 1 }, { y, 2 } }, [x, y]);
+        Assert.That(s.Jobs.Keys, Is.EquivalentTo(new[] { x }));
+        Assert.That(s.Jobs[x].Album, Is.EqualTo(a));
+        Assert.That(s.Cycles.ContainsKey(b), Is.True);
+    }
+    [Test]
+    public void ReplacementRequiresNewVote()
+    {
+        s.Edit(a, x, 0, "j", marie, "reject", false);
+        s.Edit(a, y, 0, "j", julien, "keep", false);
+        s.Vote(a, julien, "all", new() { { x, 1 } }, [x, y]);
+        s.Replace("j", null);
+        s.Replace("j", new(Guid.NewGuid(), "new", "asset.delete", "", true, State.Now.AddDays(1), State.Now));
+        s.Vote(a, marie, "mine", new() { { x, 1 } }, [x, y]);
+        Assert.That(s.Jobs, Is.Empty);
+        Assert.That(s.Marks[x].Result, Is.EqualTo("missing"));
+    }
+    [Test]
+    public void IndividualUsesConfirmedRevision()
+    {
+        s.Edit(a, x, 0, "j", marie, "reject", false);
+        s.Edit(b, x, 1, "j", julien, "keep", false);
+        Assert.That(() => s.Edit(a, x, 1, "j", marie, "none", false), Throws.Exception);
+        s.Vote(a, marie, "mine", new() { { x, 1 } }, [x]);
+        Assert.That(s.Jobs, Is.Empty);
+        Assert.That(s.Marks[x].Value, Is.EqualTo("keep"));
+    }
+    [Test]
+    public void CollectiveUsesFinalRevisions()
+    {
+        s.Edit(a, x, 0, "j", marie, "reject", false);
+        s.Vote(a, julien, "all", new() { { x, 1 } }, [x, y]);
+        s.Edit(a, x, 1, "j", marie, "keep", false);
+        s.Edit(a, y, 0, "j", marie, "reject", false);
+        s.Vote(a, marie, "all", new() { { y, 3 } }, [x, y]);
+        Assert.That(s.Jobs.Keys, Is.EquivalentTo(new[] { y }));
+        Assert.That(() => s.Edit(a, y, 3, "j", marie, "keep", false), Throws.Exception);
+    }
+}
