@@ -147,7 +147,13 @@ test("grid range selection, metadata and two-axis linked comparison", async ({
   await expect(page.locator(".compare input[type=checkbox]")).toHaveCount(0);
   const lock = page.locator(".compare .lock").first();
   await lock.hover();
-  await expect(page.getByRole("tooltip")).toContainText("owner");
+  const reason = await panel
+    .getByText("Locked", { exact: true })
+    .locator("..")
+    .innerText();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    reason.replace("Locked · ", ""),
+  );
   await expect(lock).toHaveCSS("cursor", "pointer");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);

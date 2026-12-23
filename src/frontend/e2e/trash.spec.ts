@@ -34,6 +34,24 @@ test("delegate, confirm a single rejection and restore it through Immich", async
   expect(me.user).toBe(auth.userId);
   expect(me.key.permissions).toBe("asset.delete");
   try {
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    const card = page.locator(".key-card");
+    await expect(card).toContainText(me.key.name);
+    await expect(card).toContainText("Generated key");
+    await expect(card).toContainText("asset.delete");
+    await expect(card.locator("input")).toHaveCount(0);
+    await card.getByRole("button", { name: "Revoke" }).focus();
+    await expect(page.getByRole("tooltip")).toContainText("every app");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 820 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBe(390);
+    await page.locator(".settings-stack .help-dot").first().click();
+    await expect(page.getByRole("tooltip")).toContainText("owner");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.getByRole("button", { name: "Albums", exact: true }).click();
     await page.getByText("Private", { exact: true }).click();
     await page.locator(".tile").first().click();
     const id = (await page.locator(".stage img").getAttribute("src"))!.split(

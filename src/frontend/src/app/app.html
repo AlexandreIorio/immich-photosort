@@ -4,7 +4,7 @@
       class="indicator-item badge mark-icon"
       role="img"
       [attr.aria-label]="t(value(r))"
-      [title]="t(value(r))"
+      [hint]="t(value(r) + 'Hint')"
       [class.badge-success]="value(r) === 'keep'"
       [class.badge-error]="value(r) === 'reject'"
     >
@@ -21,12 +21,7 @@
       type="button"
       class="lock"
       [attr.aria-label]="t('lockStatus')"
-      [attr.aria-describedby]="tip?.id === r.id ? 'lock-tip' : null"
-      (mouseenter)="showLock($event, r)"
-      (focus)="showLock($event, r)"
-      (click)="showLock($event, r)"
-      (mouseleave)="tip = null"
-      (blur)="tip = null"
+      [hint]="t(reason)"
     >
       <svg viewBox="0 0 20 20" aria-hidden="true">
         <rect x="4" y="9" width="12" height="9" rx="2" />
@@ -35,17 +30,6 @@
     </button>
   }
 </ng-template>
-@if (tip && tip.anchor.isConnected && lockReason(tip.row)) {
-  <div
-    role="tooltip"
-    id="lock-tip"
-    [class.above]="tip.above"
-    [style.left.px]="tip.x"
-    [style.top.px]="tip.y"
-  >
-    {{ t(lockReason(tip.row)) }}
-  </div>
-}
 <ng-template #photoDetails let-r>
   <dl class="photo-details">
     <dt>{{ t("owner") }}</dt>
@@ -155,7 +139,9 @@
       [hidden]="album"
     >
       {{ t(settings ? "Albums" : "Settings") }}</button
-    ><button (click)="logout()">{{ t("Logout") }}</button>
+    ><button [hint]="t('logoutHint')" (click)="logout()">
+      {{ t("Logout") }}
+    </button>
   }
 </header>
 <main [attr.inert]="me && keyPrompt ? '' : null">
@@ -204,7 +190,11 @@
           <option value="fr">Français</option>
           <option value="en">English</option>
         </select>
-        <select [(ngModel)]="prefs.theme" (change)="save()">
+        <select
+          [hint]="t('themeHint')"
+          [(ngModel)]="prefs.theme"
+          (change)="save()"
+        >
           @for (o of ["system", "light", "dark"]; track o) {
             <option [value]="o">{{ t(o) }}</option>
           }
@@ -223,11 +213,21 @@
             }
           </select></label
         >
-        <h2>{{ t("smart") }}</h2>
+        <h2>
+          {{ t("smart") }}
+          <button
+            class="help-dot"
+            [hint]="t('SuggestionsHint')"
+            [attr.aria-label]="t('SuggestionsHint')"
+          >
+            i
+          </button>
+        </h2>
         @for (o of ["Suggestions", "GPS", "Multiple", "reverse"]; track o) {
           <label
             ><input
               type="checkbox"
+              [hint]="t(o + 'Hint')"
               [(ngModel)]="$any(prefs)[o]"
               (change)="save()"
             />
@@ -240,67 +240,166 @@
             }}<input
               type="number"
               min="0"
+              [hint]="t(o + 'Hint')"
               [(ngModel)]="$any(prefs)[o]"
               (change)="save()"
           /></label>
         }
       </section>
-      <section class="card">
-        <h2>{{ t("Key") }}</h2>
+      <div class="settings-stack">
         @if (me.key; as k) {
-          <strong
-            >{{ k.name }} · {{ t(k.generated ? "Generate" : "Import") }}</strong
-          >{{ k.permissions
-          }}<small
-            >{{ t("created") }} {{ date(k.created) }} · {{ t("check") }}
-            {{ date(k.checked) }}</small
-          >
-          <nav>
-            <button (click)="key('remove')">{{ t("Remove") }}</button>
-            @if (k.generated) {
-              <button (click)="key('revoke')">
-                {{ t("Revoke") }}
+          <section class="card key-card" aria-labelledby="key-heading">
+            <div class="key-head">
+              <span class="key-symbol"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="8" cy="15" r="5" />
+                  <path d="M11.5 11.5 21 2m-4 4 3 3m-6 0 2 2" /></svg
+              ></span>
+              <div>
+                <small>{{
+                  t(k.generated ? "generatedKey" : "importedKey")
+                }}</small>
+                <h2 id="key-heading">{{ k.name }}</h2>
+              </div>
+              <span class="badge key-status" [hint]="t('storedHint')">{{
+                t("stored")
+              }}</span>
+            </div>
+            <dl>
+              <dt>{{ t("permissions") }}</dt>
+              <dd class="permissions">
+                @for (
+                  permission of k.permissions.split(",");
+                  track permission
+                ) {
+                  <code>{{ permission }}</code>
+                }
+              </dd>
+              <dt>{{ t("created") }}</dt>
+              <dd>{{ date(k.created) }}</dd>
+              <dt>{{ t("check") }}</dt>
+              <dd>{{ date(k.checked) }}</dd>
+            </dl>
+            <nav>
+              @if (k.generated) {
+                <button
+                  class="primary"
+                  [hint]="t('rotateHint')"
+                  [disabled]="generating"
+                  (click)="renew = true; consent = false"
+                >
+                  {{ t("Rotate") }}
+                </button>
+              }
+              <button
+                [hint]="t('removeHint')"
+                [disabled]="generating"
+                (click)="key('remove')"
+              >
+                {{ t("Remove") }}
               </button>
-            }
-          </nav>
+              @if (k.generated) {
+                <button
+                  class="revoke"
+                  [hint]="t('revokeHint')"
+                  [disabled]="generating"
+                  (click)="key('revoke')"
+                >
+                  {{ t("Revoke") }}
+                </button>
+              }
+            </nav>
+            <small
+              >{{ t("removeHint") }}
+              @if (k.generated) {
+                {{ t("revokeHint") }}
+              }
+            </small>
+          </section>
         }
-        <p>{{ t("risk") }}</p>
-        <label
-          ><input type="checkbox" [(ngModel)]="consent" />
-          {{ t("Consent") }}</label
-        >
-        <button class="primary" [disabled]="!consent" (click)="key('generate')">
-          {{ t("Generate") }}
-        </button>
-        @if (me.key?.generated) {
-          <button [disabled]="!consent" (click)="key('rotate')">
-            {{ t("Rotate") }}
-          </button>
-        }
-        <input
-          type="password"
-          autocomplete="off"
-          [(ngModel)]="secret"
-          placeholder="API key"
-        />
-        <button [disabled]="!consent || !secret" (click)="key('import')">
-          {{ t("Import") }}
-        </button>
-        @if (me.admin) {
-          <h2>{{ t("Admin") }}</h2>
-          <label
-            ><input
-              type="checkbox"
-              [checked]="me.guard"
-              (click)="$event.preventDefault(); guard()"
-            />
-            {{ t("Guard") }}</label
-          >
-          @if (unsafe) {
-            <aside>{{ t("unsafe") }}</aside>
+        <section class="card">
+          <h2>
+            {{ t(renew ? "Rotate" : me.key ? "replaceKey" : "Key") }}
+            <button
+              class="help-dot"
+              [hint]="t('keyHint')"
+              [attr.aria-label]="t('keyHint')"
+            >
+              i
+            </button>
+          </h2>
+          <p>{{ t("risk") }}</p>
+          @if (renew) {
+            <p>{{ t("rotateHint") }}</p>
           }
+          <label
+            ><input type="checkbox" [(ngModel)]="consent" />
+            {{ t("Consent") }}</label
+          >
+          @if (renew) {
+            <nav>
+              <button
+                class="primary"
+                [disabled]="!consent || generating"
+                (click)="key('rotate')"
+              >
+                {{ t("Rotate") }}
+              </button>
+              <button (click)="renew = false; consent = false">
+                {{ t("Cancel") }}
+              </button>
+            </nav>
+          } @else {
+            <button
+              class="primary"
+              [hint]="t('generateHint')"
+              [disabled]="!consent || generating"
+              (click)="key('generate')"
+            >
+              {{ t("Generate") }}
+            </button>
+            <input
+              type="password"
+              autocomplete="off"
+              [(ngModel)]="secret"
+              [placeholder]="t('apiKey')"
+              [hint]="t('importHint')"
+            />
+            <button
+              [disabled]="!consent || !secret || generating"
+              (click)="key('import')"
+              [hint]="t('importHint')"
+            >
+              {{ t("Import") }}
+            </button>
+          }
+        </section>
+        @if (me.admin) {
+          <section class="card">
+            <h2>
+              {{ t("Admin") }}
+              <button
+                class="help-dot"
+                [hint]="t('guardHint')"
+                [attr.aria-label]="t('guardHint')"
+              >
+                i
+              </button>
+            </h2>
+            <label
+              ><input
+                type="checkbox"
+                [checked]="me.guard"
+                (click)="$event.preventDefault(); guard()"
+              />
+              {{ t("Guard") }}</label
+            >
+            @if (unsafe) {
+              <aside>{{ t("unsafe") }}</aside>
+            }
+          </section>
         }
-      </section>
+      </div>
     </div>
   } @else if (!album) {
     <nav>
@@ -350,11 +449,16 @@
       @if (sync.role === "viewer") {
         <b>{{ t("viewer") }}</b>
       } @else if (!review) {
-        <button class="primary" [disabled]="!editable" (click)="finish()">
+        <button
+          class="primary"
+          [disabled]="!editable"
+          [hint]="t('finishHint')"
+          (click)="finish()"
+        >
           {{ t("Finish") }}
         </button>
       }
-      <button (click)="journal = !journal; pulse()">
+      <button [hint]="t('logHint')" (click)="journal = !journal; pulse()">
         {{ t(journal ? (review ? "backReview" : "resume") : "journal") }}
       </button>
       <span>{{ rows.length - counts["none"] }} / {{ rows.length }}</span>
@@ -459,12 +563,14 @@
           <button
             class="primary"
             [disabled]="!editable || waiting || processing > 0"
+            [hint]="t('collectiveHint')"
             (click)="vote('all')"
           >
             {{ t(sync.people?.length > 1 ? "collective" : "approve") }}
           </button>
           <button
             [disabled]="!editable || !mineCount || processing > 0"
+            [hint]="t('individualHint')"
             (click)="vote('mine')"
           >
             {{ t("individual") }}
@@ -476,6 +582,7 @@
         <button (click)="compare([])">{{ t("Close") }}</button><label
           ><input
             type="checkbox"
+            [hint]="t('syncHint')"
             [ngModel]="linked"
             (ngModelChange)="setLinked($event)"
           />
@@ -483,6 +590,7 @@
         >
         <button
           [disabled]="!editable || !saved.length || group.some(frozen)"
+          [hint]="t('batchHint')"
           (click)="decide(group, 'batch')"
         >
           {{ t("batch") }} · {{ group.length - saved.length }}
@@ -526,15 +634,18 @@
               </button>
               <button
                 [disabled]="!editable || frozen(r)"
+                [hint]="t('keepHint')"
                 (click)="decide([r], 'keep')"
               >
                 {{ t("Keep") }}</button><button
                 [disabled]="!editable || frozen(r)"
+                [hint]="t('rejectHint')"
                 (click)="decide([r], 'reject')"
               >
                 {{ t("Reject") }}
               </button>
               <button
+                [hint]="t('infoHint')"
                 (click)="toggleDetails(r)"
                 [attr.aria-expanded]="expanded.has(r.id)"
               >
@@ -552,7 +663,11 @@
     } @else {
       <nav>
         @for (f of filters; track f) {
-          <button [class.primary]="filter === f" (click)="change(f)">
+          <button
+            [class.primary]="filter === f"
+            [hint]="t(f + 'FilterHint')"
+            (click)="change(f)"
+          >
             {{ t(f) }} {{ counts[f] }}
           </button>
         }
@@ -570,6 +685,7 @@
         }
         @if (grid) {
           <button
+            [hint]="t('selectHint')"
             [attr.aria-pressed]="touchSelect"
             [class.primary]="touchSelect"
             (click)="touchSelect ? clearSelection() : (touchSelect = true)"
@@ -577,16 +693,25 @@
             {{ t(touchSelect ? "Cancel" : "Select") }}
           </button>
         }
-        <button class="switch-view" (click)="mosaic()">
+        <button
+          class="switch-view"
+          [hint]="t(grid ? 'sortHint' : 'gridHint')"
+          (click)="mosaic()"
+        >
           {{ t(grid ? "Sort" : "Grid") }}
         </button>
         <button
-          [title]="t('reverse')"
+          [hint]="t('reverseHint')"
+          [attr.aria-label]="t('reverse')"
           (click)="prefs.reverse = !prefs.reverse; save()"
         >
           {{ prefs.reverse ? "↓" : "↑" }}
         </button>
-        <button (click)="undo()" [disabled]="!history.length || !editable">
+        <button
+          [hint]="t('undoHint')"
+          (click)="undo()"
+          [disabled]="!history.length || !editable"
+        >
           ↶ {{ t("Undo") }}
         </button>
       </nav>
@@ -597,7 +722,11 @@
           @if (selected.length) {
             <button (click)="clearSelection()">{{ t("clear") }}</button>
           }
-          <button [disabled]="selected.length < 2" (click)="compare(selected)">
+          <button
+            [disabled]="selected.length < 2"
+            [hint]="t('compareHint')"
+            (click)="compare(selected)"
+          >
             {{ t("Compare") }}
           </button>
           @for (v of ["keep", "reject", "none"]; track v) {
@@ -605,6 +734,7 @@
               [disabled]="
                 !editable || !selected.length || selected.some(frozen)
               "
+              [hint]="t(v + 'Hint')"
               (click)="decide(selected, v)"
             >
               {{ t(v === "none" ? "Reset" : v) }}
@@ -623,7 +753,7 @@
       @if (grid) {
         <div
           class="tiles"
-          (scroll)="tip = null; measureGrid()"
+          (scroll)="measureGrid()"
           [class.selecting]="selecting"
         >
           <div [style.height.px]="height"></div>
@@ -724,6 +854,7 @@
             <button
               class="good"
               [disabled]="!editable || frozen(r)"
+              [hint]="t('keepHint')"
               (click)="decide([r], 'keep')"
             >
               ↑ {{ t("Keep") }}
@@ -731,6 +862,7 @@
             <button
               class="bad"
               [disabled]="!editable || frozen(r)"
+              [hint]="t('rejectHint')"
               (click)="decide([r], 'reject')"
             >
               ↓ {{ t("Reject") }}
@@ -756,11 +888,15 @@
             }
           </nav>
           <nav class="center">
-            <button (click)="details = !details">{{ t("Info") }}</button><button
+            <button [hint]="t('infoHint')" (click)="details = !details">
+              {{ t("Info") }}</button><button
+              [hint]="t('zoomHint')"
               (click)="magnify(r)"
             >
               {{ t("Zoom") }}</button
-            ><button (click)="full()">{{ t("Fullscreen") }}</button>
+            ><button [hint]="t('fullHint')" (click)="full()">
+              {{ t("Fullscreen") }}
+            </button>
             @if (r.livePhotoVideoId) {
               <button (click)="video = !video">
                 {{ t("Video") }}
@@ -771,6 +907,7 @@
             </button>
             <button
               [disabled]="!editable || frozen(r)"
+              [hint]="t('noneHint')"
               (click)="decide([r], 'none')"
             >
               {{ t("Reset") }}

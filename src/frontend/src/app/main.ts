@@ -10,6 +10,7 @@ import { FormsModule } from "@angular/forms";
 import { CommonModule } from "@angular/common";
 import { HubConnectionBuilder, HubConnection } from "@microsoft/signalr";
 import { translate } from "./i18n";
+import { Hint } from "./hint";
 import template from "./app.html";
 
 type Row = {
@@ -38,7 +39,7 @@ const defaults = () => ({
 });
 @Component({
   selector: "photo-sort",
-  imports: [FormsModule, CommonModule],
+  imports: [FormsModule, CommonModule, Hint],
   template,
 })
 class App {
@@ -172,34 +173,7 @@ class App {
     if (m.blocked) return this.reason(r);
     return "";
   }
-  tip: {
-    id: string;
-    row: Row;
-    anchor: HTMLElement;
-    x: number;
-    y: number;
-    above: boolean;
-  } | null = null;
-  showLock(event: Event, row: Row) {
-    const anchor = event.currentTarget as HTMLElement;
-    const box = anchor.getBoundingClientRect();
-    const width = Math.min(280, innerWidth - 24);
-    const above = box.top > 140;
-    this.tip = {
-      id: row.id,
-      row,
-      anchor,
-      x: Math.max(12, Math.min(innerWidth - width - 12, box.right - width)),
-      y: above ? box.top - 8 : box.bottom + 8,
-      above,
-    };
-  }
-  @HostListener("window:scroll")
-  @HostListener("window:resize")
-  @HostListener("window:keydown.escape")
-  hideTip() {
-    this.tip = null;
-  }
+  renew = false;
   get selecting() {
     return this.modifier || this.touchSelect || this.selected.length > 0;
   }
@@ -490,6 +464,7 @@ class App {
   async home() {
     this.album = null;
     this.settings = false;
+    this.renew = false;
     this.group = [];
     this.review = false;
     this.notice = "";
@@ -566,6 +541,7 @@ class App {
           await this.api("key/" + mode, { ...data, accept: result.warning });
         this.me = await this.api("me");
         this.consent = false;
+        this.renew = false;
         if (this.keyPrompt && this.me.key) this.dismissKey();
       } finally {
         this.generating = false;

@@ -1,4 +1,71 @@
 const words: Record<string, string> = {
+  generatedKey: "Clé générée",
+  importedKey: "Clé importée",
+  replaceKey: "Remplacer la clé",
+  apiKey: "Clé API Immich",
+  stored: "Enregistrée",
+  permissions: "Autorisations",
+  storedHint:
+    "Clé enregistrée sur le serveur. Ses droits sont vérifiés avant chaque envoi à la corbeille.",
+  keyHint:
+    "La clé du propriétaire est nécessaire pour mettre ses médias à la corbeille. Le tri reste possible sans clé.",
+  generateHint:
+    "Crée une clé Immich limitée à asset.delete. Si vous remplacez une clé, l’ancienne reste valide dans Immich.",
+  rotateHint:
+    "Remplace le secret dans Immich. Les applications utilisant l’ancien secret perdront leur accès.",
+  removeHint: "Le retrait local conserve la clé dans Immich.",
+  revokeHint:
+    "La révocation invalide la clé dans Immich pour toutes les applications.",
+  importHint:
+    "Utilisez une clé de votre propre compte Immich avec le droit asset.delete.",
+  guardHint:
+    "Bloque l’envoi si la corbeille Immich est inactive ou si la durée de rétention est nulle ou inconnue.",
+  themeHint: "Le mode système suit le thème de cet appareil.",
+  SuggestionsHint:
+    "Propose de comparer les prises proches sans modifier vos décisions.",
+  GPSHint:
+    "Compare les positions disponibles. Une photo sans GPS reste éligible.",
+  MultipleHint:
+    "Autorise les suggestions entre photos de propriétaires différents.",
+  reverseHint: "Inverse l’ordre chronologique des prises.",
+  GapHint: "Écart maximal en secondes entre deux prises consécutives.",
+  DurationHint: "Durée maximale du groupe à partir de sa première prise.",
+  DistanceHint:
+    "Distance maximale en mètres depuis la première position GPS connue du groupe.",
+  selectHint:
+    "Activez la sélection puis touchez les photos. Sur ordinateur, utilisez Ctrl ou Maj avec un clic.",
+  sortHint: "Ouvrir la vue détaillée pour trier une photo à la fois.",
+  gridHint: "Revenir à la mosaïque en gardant votre position.",
+  compareHint: "Sélectionnez au moins deux médias pour les voir côte à côte.",
+  syncHint:
+    "Applique le même zoom et les mêmes déplacements à toutes les photos comparées.",
+  batchHint:
+    "Conserve les photos sélectionnées et marque les autres photos de cette comparaison à supprimer.",
+  finishHint:
+    "Consultez le bilan avant de valider. Ouvrir le bilan ne supprime rien.",
+  logHint: "Consultez les opérations en attente et les motifs de blocage.",
+  individualHint:
+    "Validez uniquement les rejets dont vous êtes le dernier auteur, quel que soit le propriétaire.",
+  collectiveHint:
+    "Le traitement attend les participants concernés et tient compte des dernières modifications.",
+  keepHint: "Marque comme conservé dans tous les albums.",
+  rejectHint:
+    "Marque à supprimer dans tous les albums. La mise à la corbeille exige une validation.",
+  noneHint: "Efface la décision dans tous les albums.",
+  allFilterHint: "Afficher tous les médias de cet album.",
+  noneFilterHint: "Afficher les médias sans décision.",
+  keepFilterHint: "Afficher les médias marqués à conserver.",
+  rejectFilterHint:
+    "Afficher les demandes de suppression, y compris celles qui sont bloquées.",
+  blockedFilterHint:
+    "Afficher les rejets bloqués. Le journal en précise la raison.",
+  undoHint:
+    "Annulez votre dernière décision si elle n’a pas été modifiée depuis (Ctrl + Z).",
+  fullHint: "Basculer en plein écran (F).",
+  zoomHint: "Agrandir la photo ou revenir à sa taille initiale.",
+  infoHint:
+    "Afficher le propriétaire, les métadonnées, le verrouillage et les albums visibles.",
+  logoutHint: "Ferme votre session sur cet appareil sans perdre vos décisions.",
   showDetails: "Afficher les détails",
   decidedBy: "Décision de",
   lockStatus: "Verrouillage",
@@ -134,6 +201,66 @@ const words: Record<string, string> = {
   ready: "Disponible",
 };
 const english: Record<string, string> = {
+  generatedKey: "Generated key",
+  importedKey: "Imported key",
+  replaceKey: "Replace key",
+  apiKey: "Immich API key",
+  stored: "Saved",
+  permissions: "Permissions",
+  storedHint:
+    "Saved on the server. Permissions are checked before each trash request.",
+  keyHint:
+    "Trashing requires the media owner’s key. You can still sort without one.",
+  generateHint:
+    "Creates an Immich key with asset.delete only. Replacing a key leaves the old one valid in Immich.",
+  rotateHint:
+    "Replaces the secret in Immich. Apps using the old secret will lose access.",
+  removeHint: "Local removal keeps the key in Immich.",
+  revokeHint: "Revoking the key in Immich disables it for every app.",
+  importHint:
+    "Use a key from your own Immich account with asset.delete permission.",
+  guardHint:
+    "Blocks dispatch if Immich trash is off or the retention period is zero or unknown.",
+  themeHint: "System mode follows this device’s appearance.",
+  SuggestionsHint:
+    "Suggests similar shots for comparison without changing your decisions.",
+  GPSHint:
+    "Checks available locations. Photos without GPS can still be suggested.",
+  MultipleHint: "Allows suggestions across different owners.",
+  reverseHint: "Reverse the chronological order of photos.",
+  GapHint: "Maximum seconds between consecutive shots.",
+  DurationHint: "Maximum group duration from the first shot.",
+  DistanceHint:
+    "Maximum distance in meters from the group’s first known GPS position.",
+  selectHint:
+    "Enable selection and tap photos. On desktop use Ctrl-click or Shift-click.",
+  sortHint: "Open the detailed view to sort one photo at a time.",
+  gridHint: "Return to the grid at your current position.",
+  compareHint: "Select at least two items to view side by side.",
+  syncHint: "Apply zoom and movement to every photo in the comparison.",
+  batchHint:
+    "Keep selected photos and mark the others in this comparison for deletion.",
+  finishHint:
+    "Review the summary before confirming. Opening it never deletes anything.",
+  logHint: "See pending operations and reasons for blocked requests.",
+  individualHint:
+    "Confirm only rejections you last edited, regardless of who owns the media.",
+  collectiveHint:
+    "Processing waits for the relevant participants and uses the latest changes.",
+  keepHint: "Mark as kept across all albums.",
+  rejectHint:
+    "Mark for deletion across albums. Moving to trash requires confirmation.",
+  noneHint: "Clear the decision in every album.",
+  allFilterHint: "Show all media in this album.",
+  noneFilterHint: "Show items with no decision.",
+  keepFilterHint: "Show items marked to keep.",
+  rejectFilterHint: "Show all deletion requests, including blocked ones.",
+  blockedFilterHint: "Show blocked rejections. The log explains why.",
+  undoHint: "Undo your last decision if it has not changed since (Ctrl + Z).",
+  fullHint: "Toggle fullscreen (F).",
+  zoomHint: "Zoom in or return to the original size.",
+  infoHint: "Show owner, metadata, lock status and visible albums.",
+  logoutHint: "Sign out on this device without losing your decisions.",
   showDetails: "Show details",
   decidedBy: "Decision by",
   lockStatus: "Lock status",
