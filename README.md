@@ -99,6 +99,8 @@ Use **Select** to toggle selection mode without modifier keys. Selected tiles ha
 
 ### Presence and the Hourglasses album
 
+**Online users** on the Albums page lists each connected PhotoSort user once across tabs and devices. You appear first. Counts cover albums you can access and credit the last user who marked the item for removal. **Pending** counts current rejections. **Moved to trash** counts operations confirmed by Immich since per-user tracking began, including items later restored. Earlier album totals lack author information and cannot be attributed retroactively.
+
 The summary shows a green dot while a participant is in the sorting session. Leaving the album, signing out or losing the last connected tab changes it to gray. The browser displays the remaining grace period from the server and requests a new status at zero. Only the server can mark the grace period expired. Waiting never grants consent or dispatches a trash request. Returning to the album resumes participation.
 
 A gold hourglass identifies a rejection whose last author left the original sorting session without finishing. Open **Albums → Hourglasses** and filter by **Mine** or **Others**. These filters refer to the last decision author, regardless of file ownership. Each media ID appears once. Selecting a thumbnail opens the rejection in an album you can currently access. Opening the virtual album alone does not reserve media or rejoin a cycle.

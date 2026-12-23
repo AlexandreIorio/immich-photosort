@@ -87,6 +87,9 @@ test("delegate, confirm a single rejection and restore it through Immich", async
       ).toBe(true);
     }
     expect((await read()).isTrashed).toBe(false);
+    await page.locator("main nav button").first().click();
+    await expect(page.locator(".online-user .pending-stat")).toHaveText("0");
+    await expect(page.locator(".online-user .confirmed-stat")).toHaveText("1");
   } finally {
     expect(
       (

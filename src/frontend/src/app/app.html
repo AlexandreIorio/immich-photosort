@@ -477,6 +477,40 @@
       </div>
     }
   } @else if (!album) {
+    @if (onlineUsers.length) {
+      <section class="online-users" aria-labelledby="connected-users">
+        <h2 id="connected-users">
+          {{ t("connectedUsers") }} · {{ onlineUsers.length }}
+          <button
+            class="help-dot"
+            [hint]="t('onlineHint')"
+            [attr.aria-label]="t('onlineHint')"
+          >
+            ?
+          </button>
+        </h2>
+        <div class="online-grid">
+          @for (person of onlineUsers; track $index) {
+            <div class="online-user">
+              <strong class="presence-name"
+                ><span class="presence online"></span>{{ person.name }}
+                @if (person.me) {
+                  <small>({{ t("selfLabel") }})</small>
+                }
+              </strong>
+              <span
+                ><b class="pending-stat">{{ person.pending }}</b>
+                {{ t("pendingCount") }}</span
+              >
+              <span
+                ><b class="confirmed-stat">{{ person.confirmed }}</b>
+                {{ t("trashCount") }}</span
+              >
+            </div>
+          }
+        </div>
+      </section>
+    }
     <nav>
       <h1>{{ t("Albums") }}</h1>
       <input class="search" [placeholder]="t('Search')" [(ngModel)]="query" />

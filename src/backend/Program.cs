@@ -136,15 +136,19 @@ app.MapPost("/api/key/{mode}", async Task<IResult> (HttpContext ctx, string mode
     }, "key");
     await hub.Clients.All.SendAsync("refresh"); return Results.Ok();
 });
-app.MapGet("/api/albums", async (HttpContext ctx) =>
+app.MapGet("/api/albums", async (HttpContext ctx, bool? withPresence) =>
 {
     var (api, u, s) = await Auth(ctx);
-    return (await api.getAllAlbums()).AsArray().Select(a =>
+    var albums = (await api.getAllAlbums()).AsArray().Select(a =>
     {
         var id = a!["id"]!.GetValue<Guid>(); var c = s.Cycles.GetValueOrDefault(id); var known = s.Albums.GetValueOrDefault(id);
         var marks = s.Marks.Where(m => known?.Contains(m.Key) ?? m.Value.Origin == id).Select(x => x.Value);
         return new { id, name = a["albumName"], cover = a["albumThumbnailAssetId"], count = a["assetCount"], role = a.Role(u.User), shared = a["shared"], active = c?.Members.Count(x => State.Status(x.Value, State.Now).Online) ?? 0, done = marks.Count(m => m.Value != "none"), blocked = marks.Count(m => m.ValueBlocked(s)) };
-    }).OrderByDescending(a => a.active).ThenByDescending(a => a.done);
+    }).OrderByDescending(a => a.active).ThenByDescending(a => a.done).ToArray();
+    if (withPresence != true) return Results.Ok(albums);
+    var visible = albums.Where(a => a.role != "").Select(a => a.id).ToHashSet();
+    var online = s.OnlineUsers(u, Updates.ConnectedSessions(), visible, State.Now);
+    return Results.Ok(new { albums, online });
 });
 app.MapGet("/api/hourglasses", async (HttpContext ctx) =>
 {
@@ -328,18 +332,20 @@ record ActionInput(Item[] Items, Guid? Tab = null, string? Connection = null);
 class Updates(Store db) : Hub
 {
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string sid, HubCallerContext ctx)> ClientsById = new();
+    public static IEnumerable<string> ConnectedSessions() => ClientsById.Values.Select(client => client.sid);
     public override async Task OnConnectedAsync()
     {
         var sid = Context.GetHttpContext()!.Request.Cookies["ps"] ?? "";
-        if (!(await db.Read()).Sessions.ContainsKey(sid)) { Context.Abort(); return; }
+        if (!(await db.Read()).Sessions.TryGetValue(sid, out var session) || session.Until <= State.Now) { Context.Abort(); return; }
         ClientsById[Context.ConnectionId] = (sid, Context);
+        await Clients.All.SendAsync("presence");
     }
     public static void Close(string sid) { foreach (var pair in ClientsById.Values.Where(x => x.sid == sid)) pair.ctx.Abort(); }
     public override async Task OnDisconnectedAsync(Exception? e)
     {
         var id = Context.ConnectionId;
         if (!ClientsById.TryRemove(id, out var client)) return;
-        if (await db.Change(s => s.Leave(v => v.SessionId == client.sid && v.Connection == id, State.Now)))
-            await Clients.Others.SendAsync("refresh");
+        var changed = await db.Change(s => s.Leave(v => v.SessionId == client.sid && v.Connection == id, State.Now));
+        await Clients.Others.SendAsync(changed ? "refresh" : "presence");
     }
 }

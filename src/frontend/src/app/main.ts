@@ -72,6 +72,20 @@ class App {
   sync: any = {};
   info: any;
   albums: any[] = [];
+  onlineUsers: {
+    name: string;
+    me: boolean;
+    pending: number;
+    confirmed: number;
+  }[] = [];
+  private dashboardSequence = 0;
+  async loadDashboard() {
+    const sequence = ++this.dashboardSequence;
+    const data = await this.api("albums?withPresence=true");
+    if (sequence !== this.dashboardSequence || this.album) return;
+    this.albums = data.albums;
+    this.onlineUsers = data.online;
+  }
   settings = false;
   query = "";
   category = "All";
@@ -501,7 +515,11 @@ class App {
         this.run(async () => {
           if (this.album) await this.refresh();
           else if (this.offline && !this.pendingView) await this.home();
-          else if (!this.settings && !this.keyPrompt) await this.loadPending();
+          else if (!this.settings && !this.keyPrompt) {
+            if (!this.pendingView && this.connection?.state !== "Connected")
+              await this.loadDashboard();
+            await this.loadPending();
+          }
         });
     }, 8000);
   }
@@ -516,6 +534,10 @@ class App {
           .withUrl("/updates")
           .withAutomaticReconnect()
           .build());
+        c.on("presence", () => {
+          if (this.me && !this.album && !this.settings && !this.pendingView)
+            this.run(() => this.loadDashboard());
+        });
         c.on("refresh", () => {
           clearTimeout(this.timer);
           this.timer = window.setTimeout(
@@ -568,7 +590,7 @@ class App {
       await this.api("preferences", this.prefs);
     }
     this.theme();
-    this.albums = await this.api("albums");
+    await this.loadDashboard();
     this.offline = false;
     if (!this.album) this.runPendingRefresh();
   }

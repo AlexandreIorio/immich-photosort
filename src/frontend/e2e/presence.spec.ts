@@ -17,9 +17,16 @@ test("an absent editor's decision waits for explicit action across tabs and albu
   test.setTimeout(65000);
   const ctx = await browser.newContext({ locale: "en-US" });
   const editor = await ctx.newPage();
-  const peer = await browser.newPage({ locale: "en-US" });
+  const peerContext = await browser.newContext({ locale: "en-US" });
+  const peer = await peerContext.newPage();
   await login(editor, "paul");
   await login(peer, "julien");
+  const observer = await peerContext.newPage();
+  await observer.goto(url);
+  const connected = observer.locator(".online-user");
+  const paul = connected.filter({ hasText: "Paul" });
+  await expect(connected).toHaveCount(2);
+  await expect(paul.locator(".pending-stat")).toHaveText("0");
   for (const page of [editor, peer])
     await page.getByText("Family", { exact: true }).click();
   await editor.locator("main nav").nth(1).locator("button").first().click();
@@ -27,6 +34,7 @@ test("an absent editor's decision waits for explicit action across tabs and albu
   await editor.locator(".bad").click();
   await expect(editor.getByRole("status")).toBeVisible();
   await peer.locator("main nav").first().locator(".primary").click();
+  await expect(paul.locator(".pending-stat")).toHaveText("1");
   const person = peer.locator(".person").filter({ hasText: "Paul" });
   await expect(person.locator(".online")).toBeVisible();
   await expect(person.locator(".countdown-label")).toHaveCount(0);
@@ -39,11 +47,14 @@ test("an absent editor's decision waits for explicit action across tabs and albu
   await editor.locator("header button").last().click();
   await expect(editor.locator(".login")).toBeVisible();
   await expect(person.locator(".online")).toHaveCount(0);
+  await expect(connected).toHaveCount(1);
+  await expect(paul).toHaveCount(0);
   const clock = person.locator(".countdown-label");
   await expect(clock).toHaveText(/\d+ s/);
   const first = await clock.innerText();
   await expect(clock).not.toHaveText(first, { timeout: 2200 });
   await login(editor, "paul");
+  await expect(paul.locator(".pending-stat")).toHaveText("1");
   await expect(editor.locator(".sand-count")).toHaveText("1");
   await editor.locator(".hourglass-album").click();
   await editor.locator(".pending-filters button").nth(1).click();
@@ -75,5 +86,6 @@ test("an absent editor's decision waits for explicit action across tabs and albu
   await expect(peer.locator(".sand-count")).toHaveText("0");
   await editor.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(editor.getByRole("status")).toBeVisible();
-  await Promise.all([ctx.close(), peer.close()]);
+  await expect(paul.locator(".pending-stat")).toHaveText("0");
+  await Promise.all([ctx.close(), peerContext.close()]);
 });
