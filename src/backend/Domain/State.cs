@@ -62,8 +62,10 @@ public class State
         }
         return all.GroupBy(x => x.Key).Select(g => g.OrderBy(x => x.Value.Vote != "").First());
     }
-    public void Edit(Guid album, Guid id, long rev, string owner, Session actor, string value, bool restricted)
+    public void Edit(Guid album, Guid id, long rev, string owner, Session actor, string value, bool restricted, Guid? tab = null)
     {
+        if (Locks.TryGetValue(id, out var lease) && lease.Until > Now &&
+            (lease.User != actor.User || lease.Tab != tab)) throw new Failure("locked", 409);
         if ((Marks.GetValueOrDefault(id)?.Rev ?? 0) != rev || Jobs.ContainsKey(id) || Marks.GetValueOrDefault(id)?.Result == "uncertain") throw new Failure("changed", 409);
         var c = Open(album);
         if (!c.Members.Values.Any(m => m.Vote == "all")) c.Scope = Albums.GetValueOrDefault(album) ?? c.Scope;

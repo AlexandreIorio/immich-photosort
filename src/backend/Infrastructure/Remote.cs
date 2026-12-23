@@ -72,6 +72,7 @@ partial class Remote(string? token = null, string? key = null)
             {
                 var row = new JsonObject();
                 foreach (var field in "id ownerId fileCreatedAt isImage latitude longitude livePhotoVideoId".Split()) row[field] = b[field]?[i]?.DeepClone();
+                row["restricted"] = row["livePhotoVideoId"] != null || b["stack"]?[i] != null;
                 rows.Add(row);
             }
         }
@@ -80,6 +81,9 @@ partial class Remote(string? token = null, string? key = null)
 }
 static class Extensions
 {
+    public static bool Restricted(this JsonNode asset) =>
+        asset["livePhotoVideoId"] != null || asset["stack"] != null ||
+        asset["libraryId"] != null || asset["isOffline"]?.GetValue<bool>() == true;
     public static bool ValueBlocked(this Mark m, State s) => m.Value == "reject" && (!s.Keys.ContainsKey(m.Owner) || m.Restricted || m.Result is not ("" or "queued"));
     public static string Role(this JsonNode a, string user) => a["albumUsers"]!.AsArray().FirstOrDefault(x => x!["user"]!["id"]!.ToString() == user)?["role"]?.ToString() ?? "";
     public static string Permissions(this JsonNode k) => string.Join(",", k["permissions"]!.AsArray().Select(x => x!.ToString()).Order());

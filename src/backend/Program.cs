@@ -158,7 +158,20 @@ app.MapGet("/api/info/{id:guid}", async (HttpContext ctx, Guid id) =>
 {
     var (api, _, _s) = await Auth(ctx);
     var a = await api.getAssetInfo(id);
-    return new { owner = a["owner"]?["name"], date = a["exifInfo"]?["dateTimeOriginal"], albums = (await api.getAllAlbums(query: "?assetId=" + id)).AsArray().Select(x => x!["albumName"]) };
+    var exif = a["exifInfo"];
+    return new
+    {
+        owner = a["owner"]?["name"],
+        date = exif?["dateTimeOriginal"],
+        file = a["originalFileName"],
+        width = a["width"], height = a["height"],
+        camera = exif?["model"], lens = exif?["lensModel"],
+        iso = exif?["iso"], aperture = exif?["fNumber"],
+        exposure = exif?["exposureTime"], focalLength = exif?["focalLength"],
+        city = exif?["city"], country = exif?["country"],
+        restricted = a.Restricted(),
+        albums = (await api.getAllAlbums(query: "?assetId=" + id)).AsArray().Select(x => x!["albumName"])
+    };
 });
 app.MapGet("/api/album/{album:guid}", async (HttpContext ctx, Guid album) =>
 {
@@ -201,7 +214,16 @@ app.MapPost("/api/sync/{album:guid}", async (HttpContext ctx, Guid album, Sync i
             marks = known.ToDictionary(id => id, id =>
             {
                 var m = s.Marks.GetValueOrDefault(id); var l = s.Locks.GetValueOrDefault(id);
-                return new { m?.Rev, m?.Value, m?.Name, m?.At, m?.Result, mine = m?.Author == u.User, locked = l != null && (l.Tab != input.Tab || l.User != u.User), blocked = m?.ValueBlocked(s) };
+                var decided = m != null && m.Value != "none";
+                return new
+                {
+                    m?.Rev, m?.Value, m?.Result, m?.Restricted,
+                    name = decided ? m?.Name : null,
+                    at = decided ? m?.At : null,
+                    mine = decided && m?.Author == u.User,
+                    locked = l != null && (l.Tab != input.Tab || l.User != u.User),
+                    blocked = m?.ValueBlocked(s)
+                };
             }),
             owners = (s.AlbumOwners.GetValueOrDefault(album) ?? []).Where(s.Keys.ContainsKey).ToArray()
         };
@@ -249,7 +271,7 @@ app.MapPost("/api/action/{album:guid}/{mode}", async (HttpContext ctx, Guid albu
             foreach (var item in input.Items)
             {
                 var a = assets[item.Id];
-                x.Edit(album, item.Id, item.Rev, a["ownerId"]!.ToString(), u, item.Value, a["livePhotoVideoId"] != null || a["stack"] != null || a["libraryId"] != null || a["isOffline"]?.GetValue<bool>() == true);
+                x.Edit(album, item.Id, item.Rev, a["ownerId"]!.ToString(), u, item.Value, a.Restricted(), input.Tab);
             }
             x.Advance();
         }
@@ -265,7 +287,7 @@ record Login(string Email, string Password);
 record KeyInput(string? Secret, bool Consent, string? Accept);
 record Sync(Guid Tab, Guid? Id, string[] Owners);
 record Item(Guid Id, long Rev, string Value);
-record ActionInput(Item[] Items);
+record ActionInput(Item[] Items, Guid? Tab = null);
 class Updates(Store db) : Hub
 {
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string sid, HubCallerContext ctx)> ClientsById = new();

@@ -45,8 +45,11 @@ test("shared album and read-only access", async ({ browser }) => {
       await expect(page.locator(".indicator-item.badge-success")).toHaveCount(
         1,
       );
+      await page.getByLabel("Afficher les détails").check();
+      await expect(page.locator(".caption").first()).toContainText("Marie");
       await page.locator(".mode button").last().click();
       await expect(page.locator(".indicator-item")).toHaveCount(0);
+      await expect(page.locator(".caption").first()).not.toContainText("Marie");
       await expect(page.locator("main nav").nth(1)).toContainText(
         "À trier " + count,
       );
@@ -109,5 +112,86 @@ test("date preference, mosaic and separate log", async ({ browser }) => {
   await expect(page.locator("time")).toContainText("2026-01-02");
   await page.getByRole("button", { name: "Journal du traitement" }).click();
   await expect(page.locator(".log")).toBeVisible();
+  await page.close();
+});
+
+test("grid range selection, metadata and two-axis linked comparison", async ({
+  page,
+}) => {
+  await page.goto(url);
+  await page.fill("input[type=email]", "paul@example.org");
+  await page.fill("input[type=password]", "DisposableTest!2026");
+  await page.locator("form button").click();
+  await skipPrompt(page);
+  await page.getByText("Vacation", { exact: true }).click();
+  await page.getByLabel("Show details").check();
+  const tiles = page.locator(".tile");
+  await expect(page.locator(".caption").first()).toContainText("Julien");
+  await expect(page.locator(".caption").first()).not.toContainText(
+    "Decision by",
+  );
+  await tiles.first().click({ modifiers: ["Control"] });
+  await tiles.nth(3).click({ modifiers: ["Shift"] });
+  await expect(page.locator(".tile-check:checked")).toHaveCount(4);
+  await tiles.nth(2).click({ modifiers: ["Control"] });
+  await tiles.nth(3).click({ modifiers: ["Control"] });
+  await expect(page.locator(".tile-check:checked")).toHaveCount(2);
+  await page.getByRole("button", { name: "Compare", exact: true }).click();
+  await page.getByRole("button", { name: "Details" }).first().click();
+  const panel = page.locator(".photo-details");
+  await expect(panel).toContainText("gold.jpg");
+  await expect(panel).toContainText("Lock status");
+  await expect(panel).toContainText("Locked");
+  await expect(page.locator(".compare .lock")).toHaveCount(2);
+  await expect(panel).toContainText("Vacation");
+  await expect(panel).not.toContainText("Private");
+  await page.getByLabel("Sync zoom and pan").check();
+  const panes = page.locator(".compare .zoom");
+  await panes.first().click();
+  await expect(page.locator(".compare .large")).toHaveCount(2);
+  const box = (await panes.first().boundingBox())!;
+  await page.mouse.move(box.x + 200, box.y + 180);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 90, box.y + 100, { steps: 6 });
+  await page.mouse.up();
+  const offset = (i: number) =>
+    panes.nth(i).evaluate((el) => [el.scrollLeft, el.scrollTop]);
+  await expect.poll(() => offset(1)).toEqual([110, 80]);
+  await panes.last().evaluate((el) => el.scrollTo(72, 122));
+  await expect.poll(() => offset(0)).toEqual([72, 122]);
+  await page.getByLabel("Sync zoom and pan").uncheck();
+  await panes.last().evaluate((el) => el.scrollTo(10, 20));
+  await expect.poll(() => offset(1)).toEqual([10, 20]);
+  expect(await offset(0)).toEqual([72, 122]);
+});
+
+test("long press enters selection without opening the detail view", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  });
+  await page.goto(url);
+  await page.fill("input[type=email]", "lea@example.org");
+  await page.fill("input[type=password]", "DisposableTest!2026");
+  await page.locator("form button").click();
+  await skipPrompt(page);
+  await page.getByText("Vacation", { exact: true }).click();
+  const tiles = page.locator(".tile");
+  const box = (await tiles.first().boundingBox())!;
+  const session = await page.context().newCDPSession(page);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: box.x + 60, y: box.y + 60 }],
+  });
+  await expect(page.locator(".tile-check:checked")).toHaveCount(1);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await tiles.nth(1).tap();
+  await expect(page.locator(".tile-check:checked")).toHaveCount(2);
   await page.close();
 });

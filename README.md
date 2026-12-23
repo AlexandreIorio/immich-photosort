@@ -83,3 +83,10 @@ python3 tests/demo.py
 Sign in as admin@example.org, usera@example.org, userb@example.org or userc@example.org. Use the part before @ as the demo password. Each account can generate its own key at first login or later in Settings. Generate the key for the **owner** of a rejected image. Reopen the summary and explicitly confirm again after a key change. The processing log is accessible from the album header. Photos without a confirmed outcome remain pending until a read by the owner can verify the result.
 
 The mosaic opens first. Select an image for details or switch to sorting. Date formats default to the browser locale and can be changed in Settings. Favorite indicators have been removed because Immich masks other accounts' favorites.
+
+### Selecting and comparing photos
+
+- In the grid, enable **Show details** for owners and decision authors. Green checks mean keep, red crosses mean reject. Unprocessed items have no decision marker or author.
+- Ctrl-click (or Cmd-click) toggles one item. Shift-click selects a range in the current sort order. Hold Ctrl with Shift to extend an existing selection. On touchscreens, hold a thumbnail to start selecting and tap more thumbnails. Use Escape or **Clear selection** to leave selection mode.
+- Choose **Compare**, enable **Sync zoom and pan**, then tap or click a photo to enlarge it. Drag or scroll any enlarged pane to move all linked photos horizontally and vertically. Turn synchronization off for independent inspection.
+- **Details** shows available file and camera metadata, ownership, lock status and albums visible to the signed-in account. A padlock can indicate another device's reservation, an operation in progress or a restriction on trash dispatch. A missing owner key still allows marking an item for later validation.

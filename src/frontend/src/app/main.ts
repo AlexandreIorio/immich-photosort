@@ -17,6 +17,7 @@ type Row = {
   ownerId: string;
   fileCreatedAt: string;
   isImage: boolean;
+  restricted?: boolean;
 
   latitude?: number;
   longitude?: number;
@@ -107,11 +108,17 @@ class App {
       "sv-SE",
     ]),
   ];
+  private formatters = new Map<string, Intl.DateTimeFormat>();
   date(input: string | Date, locale = this.prefs.dateFormat) {
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: "short",
-      timeStyle: "short",
-    }).format(new Date(input));
+    let format = this.formatters.get(locale);
+    if (!format) {
+      format = new Intl.DateTimeFormat(locale, {
+        dateStyle: "short",
+        timeStyle: "short",
+      });
+      this.formatters.set(locale, format);
+    }
+    return format.format(new Date(input));
   }
   dismissKey() {
     this.keyPrompt = false;
@@ -132,8 +139,211 @@ class App {
     return result || (!this.hasKey(r) ? "missing" : "restricted");
   }
   hasKey = (r: Row) => this.sync.owners?.includes(r.ownerId);
+  gridDetails = false;
+  modifier = false;
+  touchSelect = false;
+  anchor?: Row;
+  holdTimer = 0;
+  holdStart?: PointerEvent;
+  held?: Row;
+  metadata: Record<string, any> = {};
+  expanded = new Set<string>();
+  get rowHeight() {
+    return this.gridDetails ? 216 : 160;
+  }
+  owner(r: Row) {
+    return (
+      this.metadata[r.id]?.owner || this.album.names?.[r.ownerId] || r.ownerId
+    );
+  }
+  author(r: Row) {
+    return this.value(r) === "none" ? "" : this.mark(r).name;
+  }
+  frozen = (r: Row) =>
+    !!this.mark(r).locked ||
+    ["queued", "uncertain"].includes(this.mark(r).result);
+  lockReason(r: Row) {
+    const m = this.mark(r);
+    if (m.locked) return "locked";
+    if (this.frozen(r)) return m.result;
+    if (r.restricted || m.restricted || this.metadata[r.id]?.restricted)
+      return "restricted";
+    if (!this.hasKey(r)) return "missing";
+    if (m.blocked) return this.reason(r);
+    return "";
+  }
+  get selecting() {
+    return this.modifier || this.touchSelect || this.selected.length > 0;
+  }
+  clearSelection() {
+    this.selected = [];
+    this.anchor = undefined;
+    this.touchSelect = false;
+    this.held = undefined;
+    this.cancelHold();
+  }
+  select(r: Row, range = false, add = false) {
+    const start = this.anchor ? this.list.indexOf(this.anchor) : -1;
+    if (range && start >= 0) {
+      const end = this.list.indexOf(r);
+      const slice = this.list.slice(
+        Math.min(start, end),
+        Math.max(start, end) + 1,
+      );
+      this.selected = add ? [...new Set([...this.selected, ...slice])] : slice;
+    } else {
+      this.toggle(this.selected, r);
+      this.anchor = this.selected.includes(r) ? r : this.selected.at(-1);
+    }
+    if (!this.selected.length) this.clearSelection();
+  }
+  tileClick(e: MouseEvent, r: Row) {
+    if (this.held === r) {
+      this.held = undefined;
+      return;
+    }
+    if (e.shiftKey || e.ctrlKey || e.metaKey || this.touchSelect)
+      this.select(r, e.shiftKey, e.ctrlKey || e.metaKey);
+    else this.pick(r);
+  }
+  startHold(e: PointerEvent, r: Row) {
+    this.held = undefined;
+    this.cancelHold();
+    if (e.pointerType === "mouse" || !e.isPrimary) return;
+    this.holdStart = e;
+    this.holdTimer = window.setTimeout(() => {
+      this.select(r);
+      this.touchSelect = this.selected.length > 0;
+      this.held = r;
+      this.cd.markForCheck();
+    }, 480);
+  }
+  holdMove(e: PointerEvent) {
+    const a = this.holdStart;
+    if (a && Math.hypot(e.clientX - a.clientX, e.clientY - a.clientY) > 10)
+      this.cancelHold();
+  }
+  cancelHold() {
+    clearTimeout(this.holdTimer);
+    this.holdStart = undefined;
+  }
+  @HostListener("window:keyup", ["$event"])
+  modifiers(e: KeyboardEvent) {
+    this.modifier = e.ctrlKey || e.shiftKey || e.metaKey;
+  }
+  @HostListener("window:blur")
+  resetInput() {
+    this.modifier = false;
+    this.cancelHold();
+    this.pan = undefined;
+  }
+  @HostListener("window:resize")
+  resizeGrid() {
+    this.cols = Math.max(
+      2,
+      Math.floor((Math.min(innerWidth, 1200) - 40) / 155),
+    );
+    this.measureGrid();
+  }
+  measureGrid() {
+    const el = document.querySelector(".tiles");
+    this.offset =
+      Math.max(0, Math.floor((el?.scrollTop || 0) / this.rowHeight) - 1) *
+      this.cols;
+  }
+  async loadInfo(r: Row) {
+    const cache = this.metadata;
+    const data = await this.api("info/" + r.id);
+    cache[r.id] = data;
+    return data;
+  }
+  toggleDetails(r: Row) {
+    if (this.expanded.delete(r.id)) return;
+    this.expanded.add(r.id);
+    this.run(async () => {
+      await this.loadInfo(r);
+    });
+  }
+
+  private pan?: { x: number; y: number; left: number; top: number; id: number };
+  private dragged = false;
+  private lastPane?: HTMLElement;
+  private targets = new WeakMap<HTMLElement, [number, number]>();
+  startPan(e: PointerEvent, r: Row) {
+    this.dragged = false;
+    if (e.pointerType !== "mouse" || e.button !== 0 || this.zoom[r.id] !== 2)
+      return;
+    const pane = e.currentTarget as HTMLElement;
+    pane.setPointerCapture(e.pointerId);
+    this.pan = {
+      x: e.clientX,
+      y: e.clientY,
+      left: pane.scrollLeft,
+      top: pane.scrollTop,
+      id: e.pointerId,
+    };
+  }
+  movePan(e: PointerEvent) {
+    const p = this.pan;
+    if (!p || p.id !== e.pointerId) return;
+    const dx = e.clientX - p.x,
+      dy = e.clientY - p.y;
+    if (!this.dragged && Math.hypot(dx, dy) < 4) return;
+    this.dragged = true;
+    (e.currentTarget as HTMLElement).scrollTo(p.left - dx, p.top - dy);
+  }
+  endPan() {
+    this.pan = undefined;
+  }
+  compareZoom(e: MouseEvent, r: Row) {
+    if (this.dragged) {
+      this.dragged = false;
+      return;
+    }
+    this.lastPane = e.currentTarget as HTMLElement;
+    this.magnify(r);
+  }
+  setLinked(enabled: boolean) {
+    this.linked = enabled;
+    if (!enabled) return;
+    const source =
+      this.lastPane || document.querySelector<HTMLElement>(".compare .zoom");
+    if (!source) return;
+    const level = this.zoom[source.dataset["asset"]!] || 1;
+    for (const x of this.group) this.zoom[x.id] = level;
+    requestAnimationFrame(() => this.follow(source));
+  }
+  scrollPane(e: Event) {
+    const source = e.currentTarget as HTMLElement;
+    const expected = this.targets.get(source);
+    this.targets.delete(source);
+    if (
+      expected &&
+      Math.abs(expected[0] - source.scrollLeft) < 1 &&
+      Math.abs(expected[1] - source.scrollTop) < 1
+    )
+      return;
+    this.lastPane = source;
+    this.follow(source);
+  }
+  private follow(source: HTMLElement) {
+    if (!this.linked || !source.isConnected) return;
+    const x =
+      source.scrollLeft / Math.max(1, source.scrollWidth - source.clientWidth);
+    const y =
+      source.scrollTop / Math.max(1, source.scrollHeight - source.clientHeight);
+    for (const pane of document.querySelectorAll<HTMLElement>(
+      ".compare .zoom",
+    )) {
+      if (pane === source) continue;
+      const left = x * (pane.scrollWidth - pane.clientWidth),
+        top = y * (pane.scrollHeight - pane.clientHeight);
+      pane.scrollTo(left, top);
+      this.targets.set(pane, [pane.scrollLeft, pane.scrollTop]);
+    }
+  }
   get height() {
-    return 160 * Math.ceil(this.list.length / this.cols);
+    return this.rowHeight * Math.ceil(this.list.length / this.cols);
   }
 
   get mineCount() {
@@ -347,9 +557,11 @@ class App {
       this.loading = true;
       this.album = a;
       this.sync = {};
+      this.metadata = {};
+      this.expanded.clear();
       this.review = false;
       this.group = [];
-      this.selected = [];
+      this.clearSelection();
       this.history = [];
       this.offset = 0;
       this.grid = true;
@@ -459,7 +671,7 @@ class App {
     this.suggestions();
     if (r)
       this.run(async () => {
-        const info = await this.api("info/" + r.id);
+        const info = await this.loadInfo(r);
         if (this.current === r) this.info = info;
       });
   }
@@ -474,7 +686,7 @@ class App {
   change(f: string) {
     this.filter = f;
     this.offset = 0;
-    this.selected = [];
+    this.clearSelection();
     this.build();
     this.pulse();
   }
@@ -498,7 +710,7 @@ class App {
     if (this.grid) {
       const top =
         Math.floor(Math.max(0, this.list.indexOf(this.current!)) / this.cols) *
-        160;
+        this.rowHeight;
       setTimeout(() => {
         const el = document.querySelector(".tiles");
         if (el) el.scrollTop = top;
@@ -506,17 +718,15 @@ class App {
     } else this.build();
     this.pulse();
   }
-  scroll(e: Event) {
-    this.offset =
-      Math.max(0, Math.floor((e.target as HTMLElement).scrollTop / 160) - 1) *
-      this.cols;
-  }
   toggle(arr: Row[], r: Row) {
     const i = arr.indexOf(r);
     if (i < 0) arr.push(r);
     else arr.splice(i, 1);
   }
   compare(rows: Row[]) {
+    this.lastPane = undefined;
+    this.expanded.clear();
+    this.dragged = false;
     this.group = [...rows];
     this.saved = [];
     this.zoom = {};
@@ -579,6 +789,10 @@ class App {
   }
   decide(rows: Row[], value: string) {
     if (!rows.length || !this.editable) return;
+    if (rows.some(this.frozen)) {
+      this.err = "locked";
+      return;
+    }
     if (
       ((value === "none" && rows.length > 1) || value === "batch") &&
       !confirm(
@@ -637,10 +851,11 @@ class App {
         }));
         const revs = await this.api("action/" + this.album.id + "/" + mode, {
           items,
+          tab: this.tab,
         });
         if (mode === "edit" && !undo)
           this.history.push(old.map((x, i) => ({ ...x, rev: revs[i] })));
-        this.selected = [];
+        this.clearSelection();
         this.review = mode === "all" || mode === "mine";
         this.notice = mode === "edit" ? this.notice || "save" : "";
       } finally {
@@ -685,6 +900,8 @@ class App {
       this.decide([r], y < 0 ? "keep" : "reject");
   }
   @HostListener("window:keydown", ["$event"]) keyboard(e: KeyboardEvent) {
+    this.modifiers(e);
+    if (this.grid && e.key === "Escape") this.clearSelection();
     const r = this.current;
     if (
       !r ||

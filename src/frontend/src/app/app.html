@@ -1,3 +1,99 @@
+<ng-template #icons let-r>
+  @if (value(r) !== "none") {
+    <span
+      class="indicator-item badge mark-icon"
+      role="img"
+      [attr.aria-label]="t(value(r))"
+      [title]="t(value(r))"
+      [class.badge-success]="value(r) === 'keep'"
+      [class.badge-error]="value(r) === 'reject'"
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path
+          [attr.d]="
+            value(r) === 'keep' ? 'M4 10l4 4 8-9' : 'M5 5l10 10M15 5L5 15'
+          "
+        /></svg
+    ></span>
+  }
+  @if (lockReason(r); as reason) {
+    <span
+      class="lock"
+      role="img"
+      [attr.aria-label]="t(reason)"
+      [title]="t(reason)"
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="4" y="9" width="12" height="9" rx="2" />
+        <path d="M6 9V6a4 4 0 018 0v3M10 13v1" /></svg
+    ></span>
+  }
+</ng-template>
+<ng-template #photoDetails let-r>
+  <dl class="photo-details">
+    <dt>{{ t("owner") }}</dt>
+    <dd>{{ owner(r) }}</dd>
+    @if (author(r)) {
+      <dt>{{ t("decidedBy") }}</dt>
+      <dd>{{ author(r) }}</dd>
+    }
+    <dt>{{ t("lockStatus") }}</dt>
+    <dd>
+      @if (lockReason(r); as reason) {
+        <b>{{ t("unavailable") }}</b> · {{ t(reason) }}
+      } @else {
+        {{ t("unlocked") }}
+      }
+    </dd>
+    @if (metadata[r.id]; as data) {
+      <dt>{{ t("Albums") }}</dt>
+      <dd>{{ data.albums.join(" · ") || "—" }}</dd>
+      <dt>{{ t("metadata") }}</dt>
+      <dd>
+        {{ date(data.date || r.fileCreatedAt) }}
+        {{ data.date ? "" : t("fallback") }}
+      </dd>
+      <dt>{{ t("file") }}</dt>
+      <dd>
+        {{ data.file }}
+        @if (data.width && data.height) {
+          · {{ data.width }} × {{ data.height }} px
+        }
+      </dd>
+      @if (data.camera) {
+        <dt>{{ t("camera") }}</dt>
+        <dd>{{ data.camera }}</dd>
+      }
+      @if (data.lens) {
+        <dt>{{ t("lens") }}</dt>
+        <dd>{{ data.lens }}</dd>
+      }
+      @if (data.iso || data.exposure || data.aperture || data.focalLength) {
+        <dt>{{ t("exposure") }}</dt>
+        <dd>
+          @if (data.iso) {
+            ISO {{ data.iso }}
+          }
+          @if (data.exposure) {
+            {{ data.exposure }} s
+          }
+          @if (data.aperture) {
+            f/{{ data.aperture }}
+          }
+          @if (data.focalLength) {
+            {{ data.focalLength }} mm
+          }
+        </dd>
+      }
+      @if (data.city || data.country) {
+        <dt>{{ t("location") }}</dt>
+        <dd>{{ data.city }} {{ data.country }}</dd>
+      }
+    } @else {
+      <dd>{{ t("Loading") }}</dd>
+    }
+  </dl>
+</ng-template>
 @if (me && keyPrompt) {
   <div
     class="modal modal-open"
@@ -261,7 +357,14 @@
         <p>{{ t("confirmed") }} · {{ sync.confirmed }}</p>
         @for (r of entries; track r.id) {
           <div class="entry">
-            <img loading="lazy" [src]="'/api/media/' + r.id + '/small'" />
+            <div class="indicator thumbnail">
+              <img
+                loading="lazy"
+                [src]="'/api/media/' + r.id + '/small'"
+              /><ng-container
+                *ngTemplateOutlet="icons; context: { $implicit: r }"
+              />
+            </div>
             <div>
               <b>{{ album.names?.[r.ownerId] }}</b> ·
               {{ date(r.fileCreatedAt) }}
@@ -354,10 +457,15 @@
     } @else if (group.length) {
       <nav>
         <button (click)="compare([])">{{ t("Close") }}</button><label
-          ><input type="checkbox" [(ngModel)]="linked" /> {{ t("Sync") }}</label
+          ><input
+            type="checkbox"
+            [ngModel]="linked"
+            (ngModelChange)="setLinked($event)"
+          />
+          {{ t("Sync") }}</label
         >
         <button
-          [disabled]="!editable || !saved.length"
+          [disabled]="!editable || !saved.length || group.some(frozen)"
           (click)="decide(group, 'batch')"
         >
           {{ t("batch") }} · {{ group.length - saved.length }}
@@ -366,11 +474,26 @@
       <div class="compare">
         @for (r of group; track r.id) {
           <section>
-            <div class="zoom">
-              <img
-                [class.large]="zoom[r.id] === 2"
-                [src]="'/api/media/' + r.id + '/preview'"
-                (click)="magnify(r)"
+            <div class="indicator frame">
+              <div
+                class="zoom"
+                [class.enlarged]="zoom[r.id] === 2"
+                [attr.data-asset]="r.id"
+                (scroll)="scrollPane($event)"
+                (pointerdown)="startPan($event, r)"
+                (pointermove)="movePan($event)"
+                (pointerup)="endPan()"
+                (pointercancel)="endPan()"
+                (click)="compareZoom($event, r)"
+              >
+                <img
+                  draggable="false"
+                  [class.large]="zoom[r.id] === 2"
+                  [src]="'/api/media/' + r.id + '/preview'"
+                />
+              </div>
+              <ng-container
+                *ngTemplateOutlet="icons; context: { $implicit: r }"
               />
             </div>
             <nav>
@@ -381,12 +504,29 @@
                   (change)="toggle(saved, r)"
                 />
                 {{ t(value(r) === "none" ? "untreated" : value(r)) }}</label
-              ><button [disabled]="!editable" (click)="decide([r], 'keep')">
+              ><button
+                [disabled]="!editable || frozen(r)"
+                (click)="decide([r], 'keep')"
+              >
                 {{ t("Keep") }}</button
-              ><button [disabled]="!editable" (click)="decide([r], 'reject')">
+              ><button
+                [disabled]="!editable || frozen(r)"
+                (click)="decide([r], 'reject')"
+              >
                 {{ t("Reject") }}
               </button>
+              <button
+                (click)="toggleDetails(r)"
+                [attr.aria-expanded]="expanded.has(r.id)"
+              >
+                {{ t("Info") }}
+              </button>
             </nav>
+            @if (expanded.has(r.id)) {
+              <ng-container
+                *ngTemplateOutlet="photoDetails; context: { $implicit: r }"
+              />
+            }
           </section>
         }
       </div>
@@ -399,6 +539,16 @@
         }
       </nav>
       <nav class="mode">
+        @if (grid) {
+          <label
+            ><input
+              type="checkbox"
+              [(ngModel)]="gridDetails"
+              (change)="measureGrid()"
+            />
+            {{ t("showDetails") }}</label
+          >
+        }
         <button (click)="mosaic()">{{ t(grid ? "Sort" : "Grid") }}</button>
         <button
           [title]="t('reverse')"
@@ -412,60 +562,94 @@
       </nav>
       @if (selected.length || grid) {
         <nav>
-          {{ t("Selected") }} · {{ selected.length }}
+          {{ t(selecting ? "multipleSelection" : "Selected") }} ·
+          {{ selected.length }}
+          @if (selected.length) {
+            <button (click)="clearSelection()">{{ t("clear") }}</button>
+          }
           <button [disabled]="selected.length < 2" (click)="compare(selected)">
             {{ t("Compare") }}
           </button>
           @for (v of ["keep", "reject", "none"]; track v) {
             <button
-              [disabled]="!editable || !selected.length"
+              [disabled]="
+                !editable || !selected.length || selected.some(frozen)
+              "
               (click)="decide(selected, v)"
             >
               {{ t(v === "none" ? "Reset" : v) }}
             </button>
           }
           @if (filter === "keep" || filter === "reject") {
-            <button [disabled]="!editable" (click)="decide(list, 'none')">
+            <button
+              [disabled]="!editable || list.some(frozen)"
+              (click)="decide(list, 'none')"
+            >
               {{ t("Reset") }} · {{ t(filter) }}
             </button>
           }
         </nav>
       }
       @if (grid) {
-        <div class="tiles" (scroll)="scroll($event)">
+        <div
+          class="tiles"
+          (scroll)="measureGrid()"
+          [class.selecting]="selecting"
+        >
           <div [style.height.px]="height"></div>
           <div
             class="cells"
             [style.grid-template-columns]="'repeat(' + cols + ',1fr)'"
-            [style.top.px]="(offset / cols) * 160"
+            [style.top.px]="(offset / cols) * rowHeight"
           >
             @for (r of slice; track r.id) {
-              <article class="indicator">
-                @if (value(r) !== "none") {
-                  <span
-                    class="indicator-item badge"
-                    [class.badge-success]="value(r) === 'keep'"
-                    [class.badge-error]="value(r) === 'reject'"
-                    >{{ value(r) === "keep" ? "✓" : "×" }}
-                    {{ t(value(r)) }}</span
-                  >
-                }
-                <button
-                  class="tile"
-                  (click)="pick(r)"
-                  [attr.aria-label]="t('Open') + ' ' + date(r.fileCreatedAt)"
+              <article [style.height.px]="rowHeight">
+                <div
+                  class="indicator tile-box"
+                  [class.chosen]="selected.includes(r)"
                 >
-                  <img loading="lazy" [src]="'/api/media/' + r.id + '/small'" />
-                </button>
-                <input
-                  class="tile-check"
-                  type="checkbox"
-                  [attr.aria-label]="t('Select')"
-                  [checked]="selected.includes(r)"
-                  (change)="toggle(selected, r)"
-                />
-                @if (mark(r).locked) {
-                  <span class="lock">🔒</span>
+                  <ng-container
+                    *ngTemplateOutlet="icons; context: { $implicit: r }"
+                  />
+                  <button
+                    class="tile"
+                    (click)="tileClick($event, r)"
+                    (pointerdown)="startHold($event, r)"
+                    (pointermove)="holdMove($event)"
+                    (pointerup)="cancelHold()"
+                    (pointercancel)="cancelHold()"
+                    (contextmenu)="touchSelect && $event.preventDefault()"
+                    [attr.aria-label]="t('Open') + ' ' + date(r.fileCreatedAt)"
+                  >
+                    <img
+                      draggable="false"
+                      loading="lazy"
+                      [src]="'/api/media/' + r.id + '/small'"
+                    />
+                  </button>
+                  <input
+                    class="tile-check"
+                    type="checkbox"
+                    [attr.aria-label]="t('Select')"
+                    [checked]="selected.includes(r)"
+                    (click)="
+                      select(
+                        r,
+                        $event.shiftKey,
+                        $event.ctrlKey || $event.metaKey
+                      )
+                    "
+                  />
+                </div>
+                @if (gridDetails) {
+                  <div class="caption">
+                    <p>
+                      {{ t("owner") }} · <b>{{ owner(r) }}</b>
+                    </p>
+                    @if (author(r)) {
+                      <p>{{ t("decidedBy") }} · {{ author(r) }}</p>
+                    }
+                  </div>
                 }
               </article>
             }
@@ -481,51 +665,54 @@
             </button>
           </nav>
         }
-        <div class="stage" [class.zoomed]="zoom[r.id] === 2">
-          @if (failed) {
-            <p>{{ t("failed") }}</p>
-          } @else if (!r.isImage || video) {
-            <video
-              controls
-              playsinline
-              [src]="
-                '/api/media/' + (video ? r.livePhotoVideoId : r.id) + '/video'
-              "
-              (error)="failed = true"
-            ></video>
-          } @else {
-            <img
-              draggable="false"
-              [class.large]="zoom[r.id] === 2"
-              [src]="'/api/media/' + r.id + '/preview'"
-              (error)="failed = true"
-              (pointerdown)="down($event, r)"
-              (pointermove)="drag($event)"
-              (pointerup)="up($event, r)"
-              (pointercancel)="start = undefined; dy = 0"
-            />
-          }
-          @if (dy) {
-            <strong
-              [style.opacity]="(dy < 0 ? -dy : dy) / 80"
-              [class.bad]="dy > 0"
-              >{{ dy < 0 ? "✓" : "×" }}</strong
-            >
-          }
+        <div class="indicator frame">
+          <ng-container *ngTemplateOutlet="icons; context: { $implicit: r }" />
+          <div class="stage" [class.zoomed]="zoom[r.id] === 2">
+            @if (failed) {
+              <p>{{ t("failed") }}</p>
+            } @else if (!r.isImage || video) {
+              <video
+                controls
+                playsinline
+                [src]="
+                  '/api/media/' + (video ? r.livePhotoVideoId : r.id) + '/video'
+                "
+                (error)="failed = true"
+              ></video>
+            } @else {
+              <img
+                draggable="false"
+                [class.large]="zoom[r.id] === 2"
+                [src]="'/api/media/' + r.id + '/preview'"
+                (error)="failed = true"
+                (pointerdown)="down($event, r)"
+                (pointermove)="drag($event)"
+                (pointerup)="up($event, r)"
+                (pointercancel)="start = undefined; dy = 0"
+              />
+            }
+            @if (dy) {
+              <strong
+                [style.opacity]="(dy < 0 ? -dy : dy) / 80"
+                [class.bad]="dy > 0"
+                >{{ dy < 0 ? "✓" : "×" }}</strong
+              >
+            }
+          </div>
         </div>
         @if (controls || zoom[r.id] === 2) {
           <nav class="center">
             <button (click)="move(-1)">← {{ t("Previous") }}</button>
             <button
               class="good"
-              [disabled]="!editable"
+              [disabled]="!editable || frozen(r)"
               (click)="decide([r], 'keep')"
             >
               ↑ {{ t("Keep") }}
             </button>
             <button
               class="bad"
-              [disabled]="!editable"
+              [disabled]="!editable || frozen(r)"
               (click)="decide([r], 'reject')"
             >
               ↓ {{ t("Reject") }}
@@ -546,7 +733,7 @@
               [class.badge-error]="value(r) === 'reject'"
               >{{ t(value(r) === "none" ? "untreated" : value(r)) }}</span
             >
-            @if (mark(r).at) {
+            @if (author(r) && mark(r).at) {
               <small>{{ mark(r).name }} · {{ date(mark(r).at) }}</small>
             }
           </nav>
@@ -564,15 +751,17 @@
             <button (click)="toggle(selected, r)">
               {{ selected.includes(r) ? "✓" : "" }}{{ t("Select") }}
             </button>
-            <button [disabled]="!editable" (click)="decide([r], 'none')">
+            <button
+              [disabled]="!editable || frozen(r)"
+              (click)="decide([r], 'none')"
+            >
               {{ t("Reset") }}
             </button>
           </nav>
           @if (details) {
-            <p>
-              {{ info?.albums?.join(" · ") }} · {{ t("Key") }}
-              {{ t(hasKey(r) ? "ready" : "missing") }}
-            </p>
+            <ng-container
+              *ngTemplateOutlet="photoDetails; context: { $implicit: r }"
+            />
           }
           @if (!hasKey(r) || mark(r).result) {
             <aside>{{ t(reason(r)) }}</aside>

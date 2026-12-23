@@ -10,6 +10,19 @@ public class StateTests
         s.Replace("j", new(Guid.NewGuid(), "test", "asset.delete", "", true, State.Now, State.Now));
     }
     [Test]
+    public void ReservationsProtectAcrossAlbumsUntilExpiry()
+    {
+        var tab = Guid.NewGuid();
+        s.Locks[x] = new(julien.User, tab, State.Now.AddSeconds(30));
+        Assert.That(() => s.Edit(b, x, 0, "j", marie, "reject", false, tab), Throws.Exception);
+        Assert.That(() => s.Edit(a, x, 0, "j", julien, "keep", false, Guid.NewGuid()), Throws.Exception);
+        Assert.That(s.Marks, Is.Empty);
+        s.Edit(a, x, 0, "j", julien, "keep", false, tab);
+        s.Locks[y] = new(julien.User, tab, State.Now.AddSeconds(-1));
+        s.Edit(b, y, 0, "j", marie, "reject", false);
+        Assert.That(s.Locks, Is.Empty);
+    }
+    [Test]
     public void DirectDependenciesOnly()
     {
         s.Edit(b, x, 0, "j", marie, "reject", false);
