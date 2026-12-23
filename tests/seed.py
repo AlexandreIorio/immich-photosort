@@ -18,11 +18,6 @@ for name in ['Julien','Marie','Paul','Lea']:
             call('POST','/auth/admin-sign-up',json=dict(name=name,**data))
     elif not any(x['email']==data['email'] for x in call('GET','/admin/users',users[0])):
         call('POST','/admin/users',users[0],json=dict(name=name,shouldChangePassword=False,**data))
-    if not users:
-        admin=call('POST','/auth/login',json=data)
-        if admin['shouldChangePassword']:
-            call('POST','/auth/change-password',admin,json=dict(password=password,newPassword=password+'new'))
-            call('POST','/auth/change-password',admin,json=dict(password=password+'new',newPassword=password))
     users.append(call('POST','/auth/login',json=data))
 j,m,p,l=users
 ids=[]

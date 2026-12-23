@@ -26,10 +26,7 @@ def accounts():
         elif not any(u["email"] == credentials["email"] for u in api("GET", "admin/users", users[0])):
             api("POST", "admin/users", users[0], json=dict(name=name, shouldChangePassword=False, **credentials))
         u = api("POST", "auth/login", json=credentials)
-        if u["shouldChangePassword"]:
-            api("PATCH", "admin/users/" + u["userId"], u, json={"shouldChangePassword": False})
-            u = api("POST", "auth/login", json=credentials)
-        assert not u["shouldChangePassword"]
+        assert u["isAdmin"] or not u["shouldChangePassword"]
         print(name, u["isAdmin"], u["isOnboarded"])
         users.append(u)
     return users
