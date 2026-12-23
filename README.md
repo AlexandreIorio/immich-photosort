@@ -33,7 +33,20 @@ Create an empty folder and save these two files in it.
 ```dotenv
 IMMICH_URL=http://host.docker.internal:2283
 POSTGRES_PASSWORD=
+
+# Optional settings
+PORT=8090
+ALLOW_TRASH=false
+# PUBLIC_ORIGIN=https://sort.example.org
+# DATABASE=Host=postgres;Username=photosort;Database=photosort;Password=...
+# IMMICH_CUSTOM_HEADERS='{"CF-Access-Client-Id":"example","CF-Access-Client-Secret":"example"}'
+# IMMICH_CUSTOM_HEADERS_FILE=/run/secrets/immich_headers
+LOG_LEVEL=Information
+AUDIT_LEVEL=minimal
+RETENTION_DAYS=30
 ```
+
+[See all environment variables, defaults and examples](docs/environment-variables.md)
 
 **2. `docker-compose.yml`** — PhotoSort and its own PostgreSQL database.
 
@@ -48,12 +61,15 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       IMMICH_URL: ${IMMICH_URL:?Set IMMICH_URL in .env}
-      DATABASE: "Host=db;Username=photosort;Database=photosort;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}"
+      DATABASE: "${DATABASE:-Host=db;Username=photosort;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env};Database=photosort}"
       KEY_DIR: /keys
       ALLOW_TRASH: ${ALLOW_TRASH:-false}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-}
       IMMICH_CUSTOM_HEADERS: ${IMMICH_CUSTOM_HEADERS:-}
       IMMICH_CUSTOM_HEADERS_FILE: ${IMMICH_CUSTOM_HEADERS_FILE:-}
+      LOG_LEVEL: ${LOG_LEVEL:-Information}
+      AUDIT_LEVEL: ${AUDIT_LEVEL:-minimal}
+      RETENTION_DAYS: ${RETENTION_DAYS:-30}
     volumes:
       - keys:/keys
     depends_on:
