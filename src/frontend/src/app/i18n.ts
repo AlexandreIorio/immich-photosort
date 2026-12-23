@@ -1,4 +1,18 @@
 const words: Record<string, string> = {
+  hourglasses: "Sabliers",
+  myPending: "Les miens",
+  otherPending: "Ceux des autres",
+  pendingIntro:
+    "Demandes de suppression laissées en attente par les participants déconnectés.",
+  pendingHint:
+    "L’auteur a quitté le tri sans valider. Aucune suppression automatique.",
+  openPending: "Ouvrir le média dans un album accessible",
+  suspended: "En attente de reconnexion",
+  checking: "Vérification…",
+  noPending: "Aucun média en attente",
+  grace: "Déconnexion en cours",
+  online: "En ligne",
+  away: "Déconnecté",
   generatedKey: "Clé générée",
   importedKey: "Clé importée",
   replaceKey: "Remplacer la clé",
@@ -201,6 +215,19 @@ const words: Record<string, string> = {
   ready: "Disponible",
 };
 const english: Record<string, string> = {
+  hourglasses: "Hourglasses",
+  myPending: "Mine",
+  otherPending: "Others",
+  pendingIntro: "Deletion requests left pending by disconnected participants.",
+  pendingHint:
+    "The author left without confirming. Nothing is deleted automatically.",
+  openPending: "Open this item in an accessible album",
+  suspended: "Waiting for reconnection",
+  checking: "Checking…",
+  noPending: "No pending media",
+  grace: "Connection lost",
+  online: "Online",
+  away: "Disconnected",
   generatedKey: "Generated key",
   importedKey: "Imported key",
   replaceKey: "Replace key",

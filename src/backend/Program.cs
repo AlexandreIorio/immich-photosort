@@ -72,7 +72,12 @@ app.MapPost("/api/logout", async (HttpContext ctx) =>
 {
     var (api, _, _state) = await Auth(ctx);
     var sid = ctx.Request.Cookies["ps"]!;
-    await db.Change(s => s.Sessions.Remove(sid));
+    var changed = await db.Change(s =>
+    {
+        s.Sessions.Remove(sid);
+        return s.Leave(v => v.SessionId == sid, State.Now);
+    });
+    if (changed) await hub.Clients.All.SendAsync("refresh");
     ctx.Response.Cookies.Delete("ps");
     Updates.Close(sid);
     await api.logout();
@@ -138,8 +143,34 @@ app.MapGet("/api/albums", async (HttpContext ctx) =>
     {
         var id = a!["id"]!.GetValue<Guid>(); var c = s.Cycles.GetValueOrDefault(id); var known = s.Albums.GetValueOrDefault(id);
         var marks = s.Marks.Where(m => known?.Contains(m.Key) ?? m.Value.Origin == id).Select(x => x.Value);
-        return new { id, name = a["albumName"], cover = a["albumThumbnailAssetId"], count = a["assetCount"], role = a.Role(u.User), shared = a["shared"], active = c?.Members.Count(x => x.Value.Seen > State.Now.AddSeconds(-30)) ?? 0, done = marks.Count(m => m.Value != "none"), blocked = marks.Count(m => m.ValueBlocked(s)) };
+        return new { id, name = a["albumName"], cover = a["albumThumbnailAssetId"], count = a["assetCount"], role = a.Role(u.User), shared = a["shared"], active = c?.Members.Count(x => State.Status(x.Value, State.Now).Online) ?? 0, done = marks.Count(m => m.Value != "none"), blocked = marks.Count(m => m.ValueBlocked(s)) };
     }).OrderByDescending(a => a.active).ThenByDescending(a => a.done);
+});
+app.MapGet("/api/hourglasses", async (HttpContext ctx) =>
+{
+    var (api, u, state) = await Auth(ctx);
+    var now = State.Now;
+    var pending = state.Marks.Where(x => state.Hourglass(x.Value, now)).ToList();
+    // Recheck memberships with the caller's Immich session. Never return a hidden origin.
+    var visible = new System.Collections.Concurrent.ConcurrentBag<PendingPhoto>();
+    await Parallel.ForEachAsync(pending, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = ctx.RequestAborted }, async (pair, _) =>
+    {
+        var albums = (await api.getAllAlbums(query: "?assetId=" + pair.Key)).AsArray();
+        var target = albums.Where(a => a != null && a.Role(u.User) != "")
+            .OrderByDescending(a => a!.Role(u.User) is "owner" or "editor")
+            .ThenByDescending(a => a!["id"]!.GetValue<Guid>() == pair.Value.Origin).FirstOrDefault();
+        if (target == null) return;
+        var m = pair.Value;
+        visible.Add(new(pair.Key, target["id"]!.GetValue<Guid>(), target["albumName"]!.ToString(),
+            m.Author == u.User, m.Name, m.At));
+    });
+    return visible.OrderByDescending(x => x.At).ThenBy(x => x.Id);
+});
+app.MapPost("/api/leave/{album:guid}", async (Guid album, HttpContext ctx, LeaveInput input) =>
+{
+    if (ctx.Request.Cookies["ps"] is not string sid) throw new Failure("session", 401);
+    if (await db.Change(s => s.Leave(v => v.SessionId == sid && v.Album == album && v.Tab == input.Tab, State.Now)))
+        await hub.Clients.All.SendAsync("refresh");
 });
 app.MapGet("/api/media/{id:guid}/{kind}", async (HttpContext ctx, Guid id, string kind) =>
 {
@@ -193,11 +224,12 @@ app.MapPost("/api/sync/{album:guid}", async (HttpContext ctx, Guid album, Sync i
     var data = await db.Change(s =>
     {
         s.Clean();
+        var now = State.Now;
         var c = s.Open(album); var known = s.Albums.GetValueOrDefault(album) ?? c.Scope;
         if (!c.Members.Values.Any(m => m.Vote == "all")) c.Scope = known;
         if (role is "editor" or "owner")
         {
-            if (c.Members.TryGetValue(u.User, out var p)) c.Members[u.User] = p with { Seen = State.Now };
+            changed |= s.Arrive(album, u.User, ctx.Request.Cookies["ps"]!, input.Tab, input.Connection, now);
             foreach (var (id, l) in s.Locks.Where(x => x.Value.User == u.User && x.Value.Tab == input.Tab && x.Key != input.Id).ToList()) { s.Locks.Remove(id); changed = true; }
             if (input.Id is Guid asset && known.Contains(asset) && (s.Marks.GetValueOrDefault(asset)?.Value ?? "none") == "none" && (!s.Locks.TryGetValue(asset, out var other) || other.User == u.User && other.Tab == input.Tab))
             {
@@ -210,7 +242,7 @@ app.MapPost("/api/sync/{album:guid}", async (HttpContext ctx, Guid album, Sync i
             role,
             s.Guard,
             confirmed = s.Confirmed.GetValueOrDefault(album),
-            people = s.Participants(c).Select(x => new { x.Value.Name, x.Value.Vote, x.Value.Since, left = Math.Max(0, 30 - (int)(State.Now - x.Value.Seen).TotalSeconds), me = x.Key == u.User }).ToArray(),
+            people = s.Participants(c).Select(x => new { x.Value.Name, x.Value.Vote, x.Value.Since, presence = State.Status(x.Value, now), me = x.Key == u.User }).ToArray(),
             marks = known.ToDictionary(id => id, id =>
             {
                 var m = s.Marks.GetValueOrDefault(id); var l = s.Locks.GetValueOrDefault(id);
@@ -222,6 +254,7 @@ app.MapPost("/api/sync/{album:guid}", async (HttpContext ctx, Guid album, Sync i
                     at = decided ? m?.At : null,
                     mine = decided && m?.Author == u.User,
                     locked = l != null && (l.Tab != input.Tab || l.User != u.User),
+                    hourglass = s.Hourglass(m, now),
                     blocked = m?.ValueBlocked(s)
                 };
             }),
@@ -254,7 +287,9 @@ app.MapPost("/api/action/{album:guid}/{mode}", async (HttpContext ctx, Guid albu
     else if (mode != "cancel") throw new Failure("denied");
     var result = await db.Change(x =>
     {
-        if (!x.Sessions.ContainsKey(ctx.Request.Cookies["ps"]!)) throw new Failure("session", 401);
+        var sid = ctx.Request.Cookies["ps"]!;
+        if (!x.Sessions.ContainsKey(sid)) throw new Failure("session", 401);
+        if (input.Tab is Guid tab) x.Arrive(album, u.User, sid, tab, input.Connection, State.Now);
         if (vote)
         {
             if (mode == "all" && input.Items.Any(i => x.Marks.GetValueOrDefault(i.Id)?.Rev != i.Rev)) throw new Failure("changed", 409);
@@ -285,9 +320,11 @@ app.Run();
 
 record Login(string Email, string Password);
 record KeyInput(string? Secret, bool Consent, string? Accept);
-record Sync(Guid Tab, Guid? Id, string[] Owners);
+record PendingPhoto(Guid Id, Guid Album, string AlbumName, bool Mine, string Name, DateTime At);
+record LeaveInput(Guid Tab);
+record Sync(Guid Tab, Guid? Id, string[] Owners, string? Connection = null);
 record Item(Guid Id, long Rev, string Value);
-record ActionInput(Item[] Items, Guid? Tab = null);
+record ActionInput(Item[] Items, Guid? Tab = null, string? Connection = null);
 class Updates(Store db) : Hub
 {
     static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string sid, HubCallerContext ctx)> ClientsById = new();
@@ -298,5 +335,11 @@ class Updates(Store db) : Hub
         ClientsById[Context.ConnectionId] = (sid, Context);
     }
     public static void Close(string sid) { foreach (var pair in ClientsById.Values.Where(x => x.sid == sid)) pair.ctx.Abort(); }
-    public override Task OnDisconnectedAsync(Exception? e) { ClientsById.TryRemove(Context.ConnectionId, out _); return Task.CompletedTask; }
+    public override async Task OnDisconnectedAsync(Exception? e)
+    {
+        var id = Context.ConnectionId;
+        if (!ClientsById.TryRemove(id, out var client)) return;
+        if (await db.Change(s => s.Leave(v => v.SessionId == client.sid && v.Connection == id, State.Now)))
+            await Clients.Others.SendAsync("refresh");
+    }
 }

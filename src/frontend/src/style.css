@@ -648,3 +648,90 @@ button.help-dot {
     font-size: 0.75rem;
   }
 }
+.presence-name {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.presence {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #9398a5;
+  box-shadow: 0 0 0 3px #9299b224;
+  flex: none;
+}
+.presence.online {
+  background: #15b86a;
+  box-shadow: 0 0 0 3px #15b86a20;
+}
+.countdown-label {
+  font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+  padding: 3px 10px;
+  background: var(--color-base-200);
+}
+.sand {
+  width: 1.2em;
+  height: 1.2em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hourglass {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: #ffe7a9;
+  color: #8e4700;
+  box-shadow: 0 1px 5px #0003;
+  border-radius: 50%;
+}
+.thumbnail .hourglass {
+  top: 2px;
+  left: 2px;
+}
+.sand-cover {
+  display: grid;
+  place-items: center;
+  height: 210px;
+  width: 100%;
+  background: linear-gradient(140deg, #5142e3, #944be9);
+  color: #ffe7a9;
+  font-size: 3.6rem;
+}
+.hourglass-album .sand-cover {
+  flex: 1;
+  min-height: 160px;
+}
+.pending-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
+  gap: 14px;
+}
+.pending-photo {
+  padding: 0 0 14px;
+  gap: 4px;
+  overflow: hidden;
+  position: relative;
+  text-align: left;
+}
+.pending-photo img {
+  width: 100%;
+  height: 170px;
+  object-fit: cover;
+  margin-bottom: 8px;
+}
+.pending-photo strong,
+.pending-photo span:not(.hourglass),
+.pending-photo small {
+  margin: 0 14px;
+}

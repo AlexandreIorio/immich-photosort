@@ -60,7 +60,7 @@ docker compose -p ps-synthetic -f tests/immich.yml up -d
 # Wait for http://127.0.0.1:32883/api/server/version to respond.
 python3 tests/seed.py
 PORT=127.0.0.1:32890 docker compose -p ps-app-test -f docker-compose.yml -f tests/app.yml up -d --build --wait
-(cd src/frontend && npm ci && npx playwright install chromium && TEST_TRASH=yes npx playwright test trash.spec && npx playwright test sort.spec)
+(cd src/frontend && npm ci && npx playwright install chromium && TEST_TRASH=yes npx playwright test trash.spec && npx playwright test sort.spec presence.spec --workers=1)
 python3 tests/integration.py
 ```
 
@@ -96,3 +96,9 @@ The mosaic opens first. Select an image for details or switch to sorting. Date f
 The app icon adapts the [Immich flower](https://github.com/immich-app/immich/blob/v4.0.1/design/immich-logo.svg) with keep and reject symbols. This is an independent sorting tool. The existing Data Protection purpose remains unchanged so previously stored user keys and sessions continue to work after the rename.
 
 Use **Select** to toggle selection mode without modifier keys. Selected tiles have a violet outline. Hover over, focus or tap the padlock to see its reason. Press Escape to dismiss the tooltip.
+
+### Presence and the Hourglasses album
+
+The summary shows a green dot while a participant is in the sorting session. Leaving the album, signing out or losing the last connected tab changes it to gray. The browser displays the remaining grace period from the server and requests a new status at zero. Only the server can mark the grace period expired. Waiting never grants consent or dispatches a trash request. Returning to the album resumes participation.
+
+A gold hourglass identifies a rejection whose last author left the original sorting session without finishing. Open **Albums → Hourglasses** and filter by **Mine** or **Others**. These filters refer to the last decision author, regardless of file ownership. Each media ID appears once. Selecting a thumbnail opens the rejection in an album you can currently access. Opening the virtual album alone does not reserve media or rejoin a cycle.

@@ -1,4 +1,34 @@
+<ng-template #sand>
+  <svg class="sand" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      d="M5 3h14M5 21h14M7 3v3c0 3 3 4 5 6-2 2-5 3-5 6v3m10-18v3c0 3-3 4-5 6 2 2 5 3 5 6v3"
+    />
+    <path d="M9 7h6l-3 3zM8 19l4-4 4 4z" fill="currentColor" stroke="none" />
+  </svg>
+</ng-template>
+<ng-template #presence let-p>
+  <span
+    class="presence"
+    role="img"
+    [class.online]="p.presence.online"
+    [attr.aria-label]="
+      t(p.presence.online ? 'online' : p.presence.expired ? 'away' : 'grace')
+    "
+    [hint]="
+      t(p.presence.online ? 'online' : p.presence.expired ? 'away' : 'grace')
+    "
+  ></span>
+</ng-template>
 <ng-template #icons let-r>
+  @if (mark(r).hourglass) {
+    <span
+      class="hourglass"
+      role="img"
+      [attr.aria-label]="t('pendingHint')"
+      [hint]="t('pendingHint')"
+      ><ng-container *ngTemplateOutlet="sand"
+    /></span>
+  }
   @if (value(r) !== "none") {
     <span
       class="indicator-item badge mark-icon"
@@ -401,6 +431,51 @@
         }
       </div>
     </div>
+  } @else if (pendingView) {
+    <nav>
+      <button (click)="back()">← {{ t("Albums") }}</button>
+      <h1>{{ t("hourglasses") }}</h1>
+      <button (click)="runPendingRefresh()">↻ {{ t("Refresh") }}</button>
+    </nav>
+    <p>{{ t("pendingIntro") }}</p>
+    <nav class="pending-filters">
+      @for (f of ["all", "myPending", "otherPending"]; track f) {
+        <button
+          [class.primary]="pendingFilter === f"
+          [attr.aria-pressed]="pendingFilter === f"
+          (click)="pendingFilter = f"
+        >
+          {{ t(f) }} · {{ filteredPending(f).length }}
+        </button>
+      }
+    </nav>
+    @if (pendingLoading) {
+      <progress class="progress"></progress>
+    } @else {
+      <div class="pending-photos">
+        @for (photo of filteredPending(pendingFilter); track photo.id) {
+          <button
+            class="pending-photo card"
+            (click)="resumePending(photo)"
+            [hint]="t('openPending')"
+          >
+            <img
+              loading="lazy"
+              [src]="'/api/media/' + photo.id + '/small'"
+              alt=""
+            />
+            <span class="hourglass"
+              ><ng-container *ngTemplateOutlet="sand"
+            /></span>
+            <strong>{{ photo.albumName }}</strong>
+            <span>{{ t("decidedBy") }} · {{ photo.name }}</span>
+            <small>{{ date(photo.at) }}</small>
+          </button>
+        } @empty {
+          <p>{{ t("noPending") }}</p>
+        }
+      </div>
+    }
   } @else if (!album) {
     <nav>
       <h1>{{ t("Albums") }}</h1>
@@ -418,6 +493,20 @@
       <small>{{ t("disabled") }} · Immich {{ status?.version }}</small>
     }
     <div class="albums">
+      @if (
+        category === "All" &&
+        t("hourglasses").toLowerCase().includes(query.toLowerCase())
+      ) {
+        <button class="album card hourglass-album" (click)="showPending()">
+          <span class="sand-cover"
+            ><ng-container *ngTemplateOutlet="sand"
+          /></span>
+          <div>
+            <h2>{{ t("hourglasses") }}</h2>
+            <small>{{ t("pendingIntro") }}</small>
+          </div>
+        </button>
+      }
       @for (a of visible; track a.id) {
         <button class="album card" (click)="open(a)">
           @if (a.cover) {
@@ -463,7 +552,11 @@
       </button>
       <span>{{ rows.length - counts["none"] }} / {{ rows.length }}</span>
       @for (p of sync.people; track $index) {
-        <small>{{ p.name }} {{ p.vote ? "✓" : p.left ? "●" : "○" }}</small>
+        <small class="presence-name"
+          ><ng-container
+            *ngTemplateOutlet="presence; context: { $implicit: p }"
+          />{{ p.name }} {{ p.vote ? "✓" : "" }}</small
+        >
       }
     </nav>
     @if (!loading && album.count !== rows.length) {
@@ -541,14 +634,22 @@
         <h2>{{ t("people") }} · {{ votes }} / {{ sync.people?.length }}</h2>
         @for (p of sync.people; track $index) {
           <div class="person">
+            <ng-container
+              *ngTemplateOutlet="presence; context: { $implicit: p }"
+            />
             <b>{{ p.name }}</b>
-            <span class="badge" [class.badge-success]="p.vote">{{
-              p.vote
-                ? "✓ " + t(p.vote)
-                : p.left
-                  ? p.left + " s"
-                  : t("disconnected")
-            }}</span>
+            @if (p.vote) {
+              <span class="badge badge-success">✓ {{ t(p.vote) }}</span>
+            }
+            @if (!p.presence.online) {
+              @if (p.presence.expired) {
+                <small>{{ t(p.vote ? "away" : "suspended") }}</small>
+              } @else {
+                <span class="countdown-label">{{
+                  seconds(p) > 0 ? seconds(p) + " s" : t("checking")
+                }}</span>
+              }
+            }
             @if (p.since) {
               <small>{{ date(p.since) }}</small>
             }

@@ -67,4 +67,44 @@ public class StateTests
         Assert.That(s.Jobs.Keys, Is.EquivalentTo(new[] { y }));
         Assert.That(() => s.Edit(a, y, 3, "j", marie, "keep", false), Throws.Exception);
     }
+
+    [Test]
+    public void ExplicitDepartureNeedsLastTabAndNeverImpliesConsent()
+    {
+        var now = State.Now;
+        s.Sessions["session"] = marie;
+        s.Arrive(a, "m", "session", Guid.NewGuid(), "one", now);
+        s.Arrive(a, "m", "session", Guid.NewGuid(), "two", now);
+        s.Edit(a, x, 0, "j", marie, "reject", false);
+        s.Vote(a, julien, "all", new() { { x, 1 } }, [x]);
+        s.Leave(v => v.Connection == "one", now);
+        Assert.That(s.Hourglass(s.Marks[x], now), Is.False);
+        s.Leave(v => v.Connection == "two", now);
+        var member = s.Cycles[a].Members["m"];
+        Assert.That(State.Status(member, now), Is.EqualTo(new Presence(false, 30000, false)));
+        Assert.That(State.Status(member, now.AddMilliseconds(29999)).RemainingMs, Is.EqualTo(1));
+        Assert.That(State.Status(member, now.AddSeconds(30)).Expired, Is.True);
+        Assert.That(s.Hourglass(s.Marks[x], now.AddMinutes(1)), Is.True);
+        s.Advance();
+        Assert.That(s.Jobs, Is.Empty);
+        s.Arrive(a, "m", "session", Guid.NewGuid(), "three", now.AddMinutes(1));
+        Assert.That(s.Hourglass(s.Marks[x], now.AddMinutes(1)), Is.False);
+        Assert.That(s.Cycles[a].Members["m"].Vote, Is.Empty);
+    }
+
+    [Test]
+    public void LostHeartbeatExpiresFromLastContactAndSkipsApprovedMarks()
+    {
+        s.Edit(a, x, 0, "j", marie, "reject", false);
+        s.Edit(a, y, 0, "j", julien, "keep", false);
+        var member = s.Cycles[a].Members["m"];
+        var now = member.Seen;
+        Assert.That(State.Status(member, now.AddSeconds(9)).Online, Is.True);
+        Assert.That(State.Status(member, now.AddSeconds(15)).RemainingMs, Is.EqualTo(15000));
+        Assert.That(s.Hourglass(s.Marks[x], now.AddSeconds(30)), Is.True);
+        Assert.That(s.Hourglass(s.Marks[y], now.AddSeconds(30)), Is.False);
+        s.Vote(a, marie, "all", new() { { x, 1 } }, [x,y]);
+        Assert.That(s.Hourglass(s.Marks[x], now.AddMinutes(1)), Is.False);
+        Assert.That(s.Jobs, Is.Empty);
+    }
 }

@@ -3,14 +3,14 @@ public record Session(string User, string Name, string Token, DateTime Until);
 public record Grant(Guid Id, string Name, string Permissions, string Secret, bool Generated, DateTime Created, DateTime Checked);
 public record Mark(string Owner, string Author, string Name, Guid Origin, string Value, long Rev, DateTime At, bool Restricted, string? Generation, string Result = "");
 public record Lease(string User, Guid Tab, DateTime Until);
-public record Member(string Name, DateTime Seen, string Vote = "", DateTime? Since = null);
+public record Member(string Name, DateTime Seen, string Vote = "", DateTime? Since = null, DateTime? Left = null);
 public record Job(Guid Album, long Rev, string User, bool Started = false);
 public class Cycle
 {
     public Dictionary<string, Member> Members { get; set; } = new();
     public HashSet<Guid> Scope { get; set; } = new();
 }
-public class State
+public partial class State
 {
     public Dictionary<string, Session> Sessions { get; set; } = new();
     public Dictionary<string, JsonObject> Preferences { get; set; } = new();
@@ -36,6 +36,7 @@ public class State
     public static DateTime Now => DateTime.UtcNow;
     public void Clean()
     {
+        Visits.RemoveAll(v => v.Seen.AddSeconds(GraceSeconds) <= Now);
         foreach (var id in Sessions.Where(x => x.Value.Until <= Now).Select(x => x.Key).ToList()) Sessions.Remove(id);
         foreach (var id in Locks.Where(x => x.Value.Until <= Now).Select(x => x.Key).ToList()) Locks.Remove(id);
     }

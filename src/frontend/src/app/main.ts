@@ -13,6 +13,14 @@ import { translate } from "./i18n";
 import { Hint } from "./hint";
 import template from "./app.html";
 
+type PendingPhoto = {
+  id: string;
+  album: string;
+  albumName: string;
+  name: string;
+  mine: boolean;
+  at: string;
+};
 type Row = {
   id: string;
   ownerId: string;
@@ -416,12 +424,86 @@ class App {
       this.cd.markForCheck();
     }
   }
+  pendingView = false;
+  pendingFilter = "all";
+  pendingPhotos: PendingPhoto[] = [];
+  pendingLoading = false;
+  private pendingSequence = 0;
+  private fetchingPending = false;
+  private tick = 0;
+  private checkAt = Infinity;
+  seconds(p: any) {
+    return Math.max(0, Math.ceil((p.until - this.tick) / 1000));
+  }
+  filteredPending(filter: string) {
+    return this.pendingPhotos.filter(
+      (p) => filter === "all" || p.mine === (filter === "myPending"),
+    );
+  }
+  async loadPending() {
+    if (this.fetchingPending) return;
+    this.fetchingPending = true;
+    const seq = ++this.pendingSequence;
+    try {
+      const photos = await this.api("hourglasses");
+      if (seq !== this.pendingSequence || !this.pendingView) return;
+      this.pendingPhotos = photos;
+      this.offline = false;
+    } finally {
+      if (seq === this.pendingSequence) {
+        this.pendingLoading = false;
+        this.fetchingPending = false;
+      }
+    }
+  }
+  runPendingRefresh() {
+    this.run(() => this.loadPending());
+  }
+  showPending() {
+    this.pendingView = true;
+    this.pendingFilter = "all";
+    this.fetchingPending = false;
+    this.pendingLoading = true;
+    this.pendingPhotos = [];
+    this.run(() => this.loadPending());
+  }
+  resumePending(photo: PendingPhoto) {
+    const album = this.albums.find((a) => a.id === photo.album);
+    if (album) this.open(album, false, photo.id);
+    else
+      this.run(async () => {
+        this.albums = await this.api("albums");
+        const a = this.albums.find((x) => x.id === photo.album);
+        if (a) this.open(a, false, photo.id);
+        else throw Error("changed");
+      });
+  }
+  @HostListener("window:pagehide")
+  leavePage() {
+    if (this.album)
+      navigator.sendBeacon(
+        "/api/leave/" + this.album.id,
+        new Blob([JSON.stringify({ tab: this.tab })], {
+          type: "application/json",
+        }),
+      );
+  }
   ngOnInit() {
+    setInterval(() => {
+      if (!this.album || !this.review || !Number.isFinite(this.checkAt)) return;
+      this.tick = performance.now();
+      this.cd.markForCheck();
+      if (this.tick >= this.checkAt && !this.busy && !this.offline) {
+        this.checkAt = Infinity;
+        this.pulse();
+      }
+    }, 250);
     this.init();
     setInterval(() => {
       if (this.me && !this.busy)
         this.run(async () => {
           if (this.album) await this.refresh();
+          else if (this.pendingView && !this.settings) await this.loadPending();
           else if (this.offline) await this.home();
         });
     }, 8000);
@@ -443,6 +525,8 @@ class App {
             () =>
               this.run(async () => {
                 if (this.album) await this.refresh();
+                else if (this.pendingView && !this.settings)
+                  await this.loadPending();
                 else if (!this.settings && !this.keyPrompt && this.me)
                   await this.home();
               }),
@@ -459,10 +543,14 @@ class App {
   }
   @HostListener("window:online") reconnect() {
     if (this.album) this.open(this.album, true);
+    else if (this.pendingView) this.run(() => this.loadPending());
     else this.init();
   }
   async home() {
     this.album = null;
+    this.pendingView = false;
+    this.pendingPhotos = [];
+    this.pendingSequence++;
     this.settings = false;
     this.renew = false;
     this.group = [];
@@ -556,10 +644,12 @@ class App {
           (this.category === "Owned" ? a.role === "owner" : a.shared)),
     );
   }
-  open(a: any, resume = false) {
+  open(a: any, resume = false, focusId?: string) {
     this.run(async () => {
       this.loading = true;
       this.album = a;
+      this.pendingView = false;
+      this.pendingSequence++;
       this.sync = {};
       this.metadata = {};
       this.expanded.clear();
@@ -588,7 +678,15 @@ class App {
         if (!/(Z|[+-]\d\d:?\d\d)$/.test(r.fileCreatedAt))
           r.fileCreatedAt += "Z";
       a.names = data.names;
+      if (focusId) this.filter = "reject";
       await this.refresh();
+      if (focusId && this.album === a) {
+        const target = this.list.find((r) => r.id === focusId);
+        if (target) {
+          this.grid = false;
+          this.show(target);
+        } else this.notice = "changed";
+      }
       await this.refresh();
     });
   }
@@ -596,7 +694,10 @@ class App {
     return [...new Set(this.rows.map((r) => r.ownerId))];
   }
   async release() {
-    await this.api("sync/" + this.album.id, { tab: this.tab, owners: [] });
+    const album = this.album;
+    this.album = null;
+    this.sequence++;
+    await this.api("leave/" + album.id, { tab: this.tab });
   }
   async refresh() {
     if (!this.album) return;
@@ -605,6 +706,7 @@ class App {
     const data = await this.api("sync/" + a.id, {
       tab: this.tab,
       owners: this.owners(),
+      connection: this.connection?.connectionId,
       id:
         !this.grid &&
         !this.group.length &&
@@ -622,6 +724,13 @@ class App {
     this.selected = this.selected.filter((r) => data.marks[r.id]);
     this.saved = this.saved.filter((r) => data.marks[r.id]);
     const before = this.current;
+    this.tick = performance.now();
+    this.checkAt = Infinity;
+    for (const p of data.people) {
+      if (p.presence.online || p.presence.expired) continue;
+      p.until = this.tick + p.presence.remainingMs;
+      this.checkAt = Math.min(this.checkAt, p.until);
+    }
     this.sync = data;
     if (this.review) this.updateSummary();
     this.me.guard = data.guard;
@@ -856,6 +965,7 @@ class App {
         const revs = await this.api("action/" + this.album.id + "/" + mode, {
           items,
           tab: this.tab,
+          connection: this.connection?.connectionId,
         });
         if (mode === "edit" && !undo)
           this.history.push(old.map((x, i) => ({ ...x, rev: revs[i] })));
