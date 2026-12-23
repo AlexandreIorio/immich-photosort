@@ -82,7 +82,7 @@ class App {
   saved: Row[] = [];
   suggest: Row[] = [];
   current?: Row;
-  filter = "none";
+  filter = "all";
   filters = ["all", "none", "keep", "reject", "blocked"];
   counts: Record<string, number> = {};
   history: { id: string; rev: number; value: string }[][] = [];
@@ -668,7 +668,7 @@ class App {
       this.list = [];
       this.notice = "";
       if (!resume) {
-        this.filter = "none";
+        this.filter = "all";
         this.current = undefined;
       }
       const data = await this.api("album/" + a.id);
@@ -678,7 +678,6 @@ class App {
         if (!/(Z|[+-]\d\d:?\d\d)$/.test(r.fileCreatedAt))
           r.fileCreatedAt += "Z";
       a.names = data.names;
-      if (focusId) this.filter = "reject";
       await this.refresh();
       if (focusId && this.album === a) {
         const target = this.list.find((r) => r.id === focusId);

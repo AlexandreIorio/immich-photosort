@@ -82,7 +82,7 @@ python3 tests/demo.py
 
 Sign in as admin@example.org, usera@example.org, userb@example.org or userc@example.org. Use the part before @ as the demo password. Each account can generate its own key at first login or later in Settings. Generate the key for the **owner** of a rejected image. Reopen the summary and explicitly confirm again after a key change. The processing log is accessible from the album header. Photos without a confirmed outcome remain pending until a read by the owner can verify the result.
 
-The mosaic opens first. Select an image for details or switch to sorting. Date formats default to the browser locale and can be changed in Settings. Favorite indicators have been removed because Immich masks other accounts' favorites.
+Albums open in the mosaic with All selected. Choose Unsorted to reserve the current photo during collaborative sorting. Select an image for details or switch to sorting. Date formats default to the browser locale and can be changed in Settings. Favorite indicators have been removed because Immich masks other accounts' favorites.
 
 ### Selecting and comparing photos
 

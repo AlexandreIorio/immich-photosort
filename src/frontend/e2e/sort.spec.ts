@@ -26,6 +26,9 @@ test("shared album and read-only access", async ({ browser }) => {
     await page.locator("form button").click();
     await skipPrompt(page);
     await page.getByText("Vacation", { exact: true }).click({ timeout: 5000 });
+    await expect(
+      page.locator("main nav").nth(1).locator(".primary"),
+    ).toContainText("Toutes");
     await page.locator(".switch-view").click();
     await expect(page.locator(".stage img")).toBeVisible();
     const keep = page.locator(".good");
@@ -69,6 +72,10 @@ test("two devices reserve different photos and see the same decision", async ({
       await page.locator("form button").click();
       await skipPrompt(page);
       await page.getByText("Vacation", { exact: true }).click();
+      await expect(
+        page.locator("main nav").nth(1).locator(".primary"),
+      ).toContainText("All");
+      await page.getByRole("button", { name: /^Unsorted/ }).click();
       await page.locator(".switch-view").click();
       await expect(page.locator(".stage img")).toBeVisible();
       return page;
