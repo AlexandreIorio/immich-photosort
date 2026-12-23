@@ -143,12 +143,15 @@ app.MapGet("/api/albums", async (HttpContext ctx, bool? withPresence) =>
     {
         var id = a!["id"]!.GetValue<Guid>(); var c = s.Cycles.GetValueOrDefault(id); var known = s.Albums.GetValueOrDefault(id);
         var marks = s.Marks.Where(m => known?.Contains(m.Key) ?? m.Value.Origin == id).Select(x => x.Value);
-        return new { id, name = a["albumName"], cover = a["albumThumbnailAssetId"], count = a["assetCount"], role = a.Role(u.User), shared = a["shared"], active = c?.Members.Count(x => State.Status(x.Value, State.Now).Online) ?? 0, done = marks.Count(m => m.Value != "none"), blocked = marks.Count(m => m.ValueBlocked(s)) };
+        var members = a["albumUsers"]!.AsArray()
+            .Select(x => new AlbumMember(x!["user"]!["id"]!.ToString(), x["user"]!["name"]!.ToString(), x["role"]!.ToString()))
+            .OrderBy(m => m.Role switch { "owner" => 0, "editor" => 1, _ => 2 })
+            .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+        return new { id, members, name = a["albumName"], cover = a["albumThumbnailAssetId"], count = a["assetCount"], role = a.Role(u.User), shared = a["shared"], active = c?.Members.Count(x => State.Status(x.Value, State.Now).Online) ?? 0, done = marks.Count(m => m.Value != "none"), blocked = marks.Count(m => m.ValueBlocked(s)) };
     }).OrderByDescending(a => a.active).ThenByDescending(a => a.done).ToArray();
     if (withPresence != true) return Results.Ok(albums);
-    var visible = albums.Where(a => a.role != "").Select(a => a.id).ToHashSet();
-    var online = s.OnlineUsers(u, Updates.ConnectedSessions(), visible, State.Now);
-    return Results.Ok(new { albums, online });
+    var users = s.Users(u, Updates.ConnectedSessions(), albums.SelectMany(a => a.members), State.Now);
+    return Results.Ok(new { albums, users });
 });
 app.MapGet("/api/hourglasses", async (HttpContext ctx) =>
 {

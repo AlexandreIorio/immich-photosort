@@ -99,7 +99,7 @@ Use **Select** to toggle selection mode without modifier keys. Selected tiles ha
 
 ### Presence and the Hourglasses album
 
-**Online users** on the Albums page lists each connected PhotoSort user once across tabs and devices. You appear first. Counts cover albums you can access and credit the last user who marked the item for removal. **Pending** counts current rejections. **Moved to trash** counts operations confirmed by Immich since per-user tracking began, including items later restored. Earlier album totals lack author information and cannot be attributed retroactively.
+The **Users** list below the albums shows connected PhotoSort users and disconnected members of your accessible albums. Each person appears once across tabs and devices. Choose **Details** on an Immich album cover to see its owner, editors and viewers without joining the sorting session.
 
 The summary shows a green dot while a participant is in the sorting session. Leaving the album, signing out or losing the last connected tab changes it to gray. The browser displays the remaining grace period from the server and requests a new status at zero. Only the server can mark the grace period expired. Waiting never grants consent or dispatches a trash request. Returning to the album resumes participation.
 

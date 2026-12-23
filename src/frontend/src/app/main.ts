@@ -72,19 +72,14 @@ class App {
   sync: any = {};
   info: any;
   albums: any[] = [];
-  onlineUsers: {
-    name: string;
-    me: boolean;
-    pending: number;
-    confirmed: number;
-  }[] = [];
+  users: { name: string; me: boolean; online: boolean }[] = [];
   private dashboardSequence = 0;
   async loadDashboard() {
     const sequence = ++this.dashboardSequence;
     const data = await this.api("albums?withPresence=true");
     if (sequence !== this.dashboardSequence || this.album) return;
     this.albums = data.albums;
-    this.onlineUsers = data.online;
+    this.users = data.users;
   }
   settings = false;
   query = "";
@@ -657,6 +652,10 @@ class App {
         this.generating = false;
       }
     });
+  }
+  detailId: string | null = null;
+  get detailAlbum() {
+    return this.detailId && this.albums.find((a) => a.id === this.detailId);
   }
   get visible() {
     return this.albums.filter(

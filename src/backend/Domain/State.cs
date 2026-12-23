@@ -27,9 +27,6 @@ public partial class State
     {
         if (!Marks.TryGetValue(id, out var m) || m.Rev != rev || m.Result != "uncertain" || !PendingChecks.Remove(id, out var album)) return;
         Confirmed[album] = Confirmed.GetValueOrDefault(album) + 1;
-        if (!ConfirmedByAuthor.TryGetValue(album, out var authors))
-            ConfirmedByAuthor[album] = authors = new();
-        authors[m.Author] = authors.GetValueOrDefault(m.Author) + 1;
         Marks.Remove(id); Locks.Remove(id);
         foreach (var scope in Albums.Values) scope.Remove(id);
         foreach (var c in Cycles.Values) c.Scope.Remove(id);

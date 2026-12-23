@@ -477,40 +477,6 @@
       </div>
     }
   } @else if (!album) {
-    @if (onlineUsers.length) {
-      <section class="online-users" aria-labelledby="connected-users">
-        <h2 id="connected-users">
-          {{ t("connectedUsers") }} · {{ onlineUsers.length }}
-          <button
-            class="help-dot"
-            [hint]="t('onlineHint')"
-            [attr.aria-label]="t('onlineHint')"
-          >
-            ?
-          </button>
-        </h2>
-        <div class="online-grid">
-          @for (person of onlineUsers; track $index) {
-            <div class="online-user">
-              <strong class="presence-name"
-                ><span class="presence online"></span>{{ person.name }}
-                @if (person.me) {
-                  <small>({{ t("selfLabel") }})</small>
-                }
-              </strong>
-              <span
-                ><b class="pending-stat">{{ person.pending }}</b>
-                {{ t("pendingCount") }}</span
-              >
-              <span
-                ><b class="confirmed-stat">{{ person.confirmed }}</b>
-                {{ t("trashCount") }}</span
-              >
-            </div>
-          }
-        </div>
-      </section>
-    }
     <nav>
       <h1>{{ t("Albums") }}</h1>
       <input class="search" [placeholder]="t('Search')" [(ngModel)]="query" />
@@ -545,56 +511,137 @@
         </button>
       }
       @for (a of visible; track a.id) {
-        <button class="album card" (click)="open(a)">
-          @if (a.cover) {
-            <img loading="lazy" [src]="'/api/media/' + a.cover + '/small'" />
-          }
-          <div>
-            <h2>{{ a.name }}</h2>
-            <small
-              >{{ t(a.role) }} · {{ a.done }} / {{ a.count }} · {{ a.active }}
-              {{ t("people") }}
-              @if (a.blocked) {
-                · ⚠ {{ a.blocked }}
-              }</small
-            ><progress
-              class="progress"
-              [max]="a.count || 1"
-              [value]="a.done"
-            ></progress>
-          </div>
-        </button>
+        <article class="album-wrap">
+          <button class="album card" (click)="open(a)">
+            @if (a.cover) {
+              <img
+                loading="lazy"
+                [src]="'/api/media/' + a.cover + '/small'"
+                alt=""
+              />
+            } @else {
+              <span class="empty-cover"></span>
+            }
+            <div>
+              <h2>{{ a.name }}</h2>
+              <small
+                >{{ t(a.role) }} · {{ a.done }} / {{ a.count }} · {{ a.active }}
+                {{ t("people") }}
+                @if (a.blocked) {
+                  · ⚠ {{ a.blocked }}
+                }</small
+              ><progress
+                class="progress"
+                [max]="a.count || 1"
+                [value]="a.done"
+              ></progress>
+            </div>
+          </button>
+          <button
+            class="album-info"
+            [attr.aria-label]="t('Info') + ' · ' + a.name"
+            [hint]="t('albumMembers')"
+            (click)="detailId = a.id; details.showModal()"
+          >
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 11v6M12 7v2" />
+            </svg>
+            {{ t("Info") }}
+          </button>
+        </article>
       } @empty {
         <p>{{ t("empty") }}</p>
       }
     </div>
+    <section class="users">
+      <h2>{{ t("users") }}</h2>
+      <ul>
+        @for (person of users; track $index) {
+          <li class="presence-name">
+            <span class="presence" [class.online]="person.online"></span>
+            <strong>{{ person.name }}</strong>
+            @if (person.me) {
+              <small>({{ t("selfLabel") }})</small>
+            }
+            <small>{{ t(person.online ? "online" : "away") }}</small>
+          </li>
+        }
+      </ul>
+    </section>
+    <dialog
+      #details
+      class="modal"
+      (close)="detailId = null"
+      [attr.aria-label]="t('albumMembers') + ' · ' + (detailAlbum?.name || '')"
+    >
+      <div class="modal-box">
+        @if (detailAlbum; as a) {
+          <small>{{ t("albumMembers") }}</small>
+          <h2>{{ a.name }}</h2>
+          <ul class="member-list">
+            @for (member of a.members; track $index) {
+              <li>
+                <strong>{{ member.name }}</strong><span
+                  class="badge"
+                  [class.badge-primary]="member.role === 'owner'"
+                  >{{
+                    t(member.role === "viewer" ? "viewerRole" : member.role)
+                  }}</span
+                >
+              </li>
+            }
+          </ul>
+        } @else {
+          <p>{{ t("empty") }}</p>
+        }
+        <form ngNoForm method="dialog" class="modal-action">
+          <button>{{ t("Close") }}</button>
+        </form>
+      </div>
+      <form ngNoForm method="dialog" class="modal-backdrop">
+        <button tabindex="-1">{{ t("Close") }}</button>
+      </form>
+    </dialog>
   } @else {
-    <nav>
+    <nav class="album-head">
       <button (click)="back()">← {{ t("Albums") }}</button>
-      <h2>{{ album.name }}</h2>
-      @if (sync.role === "viewer") {
-        <b>{{ t("viewer") }}</b>
-      } @else if (!review) {
-        <button
-          class="primary"
-          [disabled]="!editable"
-          [hint]="t('finishHint')"
-          (click)="finish()"
-        >
-          {{ t("Finish") }}
+      <h1>{{ album.name }}</h1>
+      <div class="album-actions">
+        <button [hint]="t('logHint')" (click)="journal = !journal; pulse()">
+          {{ t(journal ? (review ? "backReview" : "resume") : "journal") }}
         </button>
-      }
-      <button [hint]="t('logHint')" (click)="journal = !journal; pulse()">
-        {{ t(journal ? (review ? "backReview" : "resume") : "journal") }}
-      </button>
-      <span>{{ rows.length - counts["none"] }} / {{ rows.length }}</span>
-      @for (p of sync.people; track $index) {
-        <small class="presence-name"
-          ><ng-container
-            *ngTemplateOutlet="presence; context: { $implicit: p }"
-          />{{ p.name }} {{ p.vote ? "✓" : "" }}</small
-        >
-      }
+        @if (sync.role === "viewer") {
+          <b>{{ t("viewer") }}</b>
+        } @else if (!review) {
+          <button
+            class="primary"
+            [disabled]="!editable"
+            [hint]="t('finishHint')"
+            (click)="finish()"
+          >
+            {{ t("Finish") }}
+          </button>
+        }
+      </div>
+      <div class="album-progress">
+        <span>{{ rows.length - counts["none"] }} / {{ rows.length }}</span>
+        @for (p of sync.people; track $index) {
+          <small class="presence-name"
+            ><ng-container
+              *ngTemplateOutlet="presence; context: { $implicit: p }"
+            />{{ p.name }} {{ p.vote ? "✓" : "" }}</small
+          >
+        }
+      </div>
     </nav>
     @if (!loading && album.count !== rows.length) {
       <aside>{{ t("partial") }}</aside>
@@ -799,66 +846,68 @@
         }
       </div>
     } @else {
-      <nav>
-        @for (f of filters; track f) {
+      <div class="sort-tools">
+        <nav class="sort-filters">
+          @for (f of filters; track f) {
+            <button
+              [class.primary]="filter === f"
+              [class.sand-filter]="f === 'hourglasses'"
+              [attr.aria-pressed]="filter === f"
+              [hint]="t(f + 'FilterHint')"
+              (click)="change(f)"
+            >
+              @if (f === "hourglasses") {
+                <ng-container *ngTemplateOutlet="sand" />
+              }
+              {{ t(f) }} {{ counts[f] }}
+            </button>
+          }
+        </nav>
+        <nav class="mode">
+          @if (grid) {
+            <label
+              ><input
+                type="checkbox"
+                [(ngModel)]="gridDetails"
+                (change)="measureGrid()"
+              />
+              {{ t("showDetails") }}</label
+            >
+          }
+          @if (grid) {
+            <button
+              [hint]="t('selectHint')"
+              [attr.aria-pressed]="touchSelect"
+              [class.primary]="touchSelect"
+              (click)="touchSelect ? clearSelection() : (touchSelect = true)"
+            >
+              {{ t(touchSelect ? "Cancel" : "Select") }}
+            </button>
+          }
           <button
-            [class.primary]="filter === f"
-            [class.sand-filter]="f === 'hourglasses'"
-            [attr.aria-pressed]="filter === f"
-            [hint]="t(f + 'FilterHint')"
-            (click)="change(f)"
+            class="switch-view"
+            [hint]="t(grid ? 'sortHint' : 'gridHint')"
+            (click)="mosaic()"
           >
-            @if (f === "hourglasses") {
-              <ng-container *ngTemplateOutlet="sand" />
-            }
-            {{ t(f) }} {{ counts[f] }}
+            {{ t(grid ? "Sort" : "Grid") }}
           </button>
-        }
-      </nav>
-      <nav class="mode">
-        @if (grid) {
-          <label
-            ><input
-              type="checkbox"
-              [(ngModel)]="gridDetails"
-              (change)="measureGrid()"
-            />
-            {{ t("showDetails") }}</label
-          >
-        }
-        @if (grid) {
           <button
-            [hint]="t('selectHint')"
-            [attr.aria-pressed]="touchSelect"
-            [class.primary]="touchSelect"
-            (click)="touchSelect ? clearSelection() : (touchSelect = true)"
+            [hint]="t('reverseHint')"
+            [attr.aria-label]="t('reverse')"
+            (click)="prefs.reverse = !prefs.reverse; save()"
           >
-            {{ t(touchSelect ? "Cancel" : "Select") }}
+            {{ prefs.reverse ? "↓" : "↑" }}
           </button>
-        }
-        <button
-          class="switch-view"
-          [hint]="t(grid ? 'sortHint' : 'gridHint')"
-          (click)="mosaic()"
-        >
-          {{ t(grid ? "Sort" : "Grid") }}
-        </button>
-        <button
-          [hint]="t('reverseHint')"
-          [attr.aria-label]="t('reverse')"
-          (click)="prefs.reverse = !prefs.reverse; save()"
-        >
-          {{ prefs.reverse ? "↓" : "↑" }}
-        </button>
-        <button
-          [hint]="t('undoHint')"
-          (click)="undo()"
-          [disabled]="!history.length || !editable"
-        >
-          ↶ {{ t("Undo") }}
-        </button>
-      </nav>
-      @if (selected.length || grid) {
+          <button
+            [hint]="t('undoHint')"
+            (click)="undo()"
+            [disabled]="!history.length || !editable"
+          >
+            ↶ {{ t("Undo") }}
+          </button>
+        </nav>
+      </div>
+      @if (selected.length || (grid && touchSelect)) {
         <nav>
           {{ t(selecting ? "multipleSelection" : "Selected") }} ·
           {{ selected.length }}
@@ -883,14 +932,18 @@
               {{ t(v === "none" ? "Reset" : v) }}
             </button>
           }
-          @if (filter === "keep" || filter === "reject") {
-            <button
-              [disabled]="!editable || list.some(frozen)"
-              (click)="decide(list, 'none')"
-            >
-              {{ t("Reset") }} · {{ t(filter) }}
-            </button>
-          }
+        </nav>
+      }
+      @if (
+        (grid || selected.length) && (filter === "keep" || filter === "reject")
+      ) {
+        <nav>
+          <button
+            [disabled]="!editable || list.some(frozen)"
+            (click)="decide(list, 'none')"
+          >
+            {{ t("Reset") }} · {{ t(filter) }}
+          </button>
         </nav>
       }
       @if (grid) {

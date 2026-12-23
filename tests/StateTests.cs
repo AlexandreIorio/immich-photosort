@@ -109,26 +109,16 @@ public class StateTests
     }
 
     [Test]
-    public void OnlineStatsDeduplicateConnectionsAndCountConfirmedActionsOnce()
+    public void PresenceDeduplicatesSessionsAndShowsDisconnectedAlbumMembers()
     {
         s.Sessions["one"] = marie;
         s.Sessions["two"] = marie;
         s.Sessions["expired"] = paul with { Until = State.Now.AddMinutes(-1) };
-        s.Edit(a, x, 0, "j", marie, "reject", false);
-        s.Edit(b, y, 0, "j", marie, "reject", false);
-        string[] devices = ["one", "two", "expired", "gone"];
-        var online = s.OnlineUsers(julien, devices, [a], State.Now);
-        Assert.That(online, Has.Length.EqualTo(2));
-        Assert.That(online[0].Me, Is.True);
-        Assert.That(online[1], Is.EqualTo(new OnlineStats("Marie", false, 1, 0)));
-        var revision = s.Marks[x].Rev;
-        s.Marks[x] = s.Marks[x] with { Result = "uncertain" };
-        s.PendingChecks[x] = a;
-        s.Resolve(x, revision + 1);
-        Assert.That(s.OnlineUsers(julien, devices, [a], State.Now)[1].Confirmed, Is.Zero);
-        s.Resolve(x, revision);
-        s.Resolve(x, revision);
-        Assert.That(s.OnlineUsers(julien, devices, [a], State.Now)[1], Is.EqualTo(new OnlineStats("Marie", false, 0, 1)));
-        Assert.That(s.OnlineUsers(julien, devices, [b], State.Now)[1].Confirmed, Is.Zero);
+        AlbumMember[] members = [new("m", "Marie", "owner"), new("p", "Paul", "viewer"), new("p", "Paul", "editor")];
+        var users = s.Users(julien, ["one", "two", "expired", "gone"], members, State.Now);
+        Assert.That(users, Is.EqualTo(new UserPresence[] {
+            new("Julien", true, true), new("Marie", false, true), new("Paul", false, false)
+        }));
+        Assert.That(s.Users(julien, [], members, State.Now)[1].Online, Is.False);
     }
 }

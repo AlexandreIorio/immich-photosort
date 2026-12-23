@@ -25,7 +25,31 @@ test("shared album and read-only access", async ({ browser }) => {
     await page.locator("input[type=password]").fill("DisposableTest!2026");
     await page.locator("form button").click();
     await skipPrompt(page);
+    const cover = page.locator(".album-wrap .album").first();
+    await expect
+      .poll(() => cover.evaluate((el) => el.scrollHeight <= el.clientHeight))
+      .toBe(true);
+    await page.getByRole("button", { name: "Détails · Vacation" }).click();
+    const details = page.getByRole("dialog");
+    await expect(details.locator("li")).toHaveCount(4);
+    for (const [user, role] of [
+      ["Julien", "Propriétaire"],
+      ["Marie", "Éditeur"],
+      ["Paul", "Éditeur"],
+      ["Lea", "Lecteur"],
+    ]) {
+      await expect(
+        details.locator("li").filter({ hasText: user }),
+      ).toContainText(role);
+    }
+    await details.locator(".modal-action button").click();
+    await expect(details).toHaveCount(0);
     await page.getByText("Vacation", { exact: true }).click({ timeout: 5000 });
+    await expect(page.locator(".album-head h1")).toHaveText("Vacation");
+    await expect(page.locator(".sort-tools")).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
     await expect(
       page.locator("main nav").nth(1).locator(".primary"),
     ).toContainText("Toutes");
