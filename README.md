@@ -20,6 +20,17 @@ In Settings the owner may delegate deletion to editors by generating a dedicated
 
 Use ↑ to keep, ↓ to reject, ← and → to skip, Ctrl+Z to undo, I for details, F for fullscreen and space for video. On touch swipe vertically to decide, horizontally to navigate and double tap to zoom. Use the grid for selection and comparison. Closing a tab does not count as agreement. Participants who have edited must finish explicitly. A viewer cannot reserve or submit changes.
 
+## Docker releases
+
+Push a stable Git tag in the form `vMAJOR.MINOR.PATCH` on a commit that includes the release workflow. For example, `v1.0.0` builds one image from the root Dockerfile and publishes both tags to GitHub Container Registry using the workflow token.
+
+```sh
+docker pull ghcr.io/alexandreiorio/immich-photosort:1.0.0
+docker pull ghcr.io/alexandreiorio/immich-photosort:latest
+```
+
+After publication, the workflow creates a GitHub release with the pull commands and automatically generated change notes. Branch pushes and prerelease tags such as `v1.0.0-rc.1` do not trigger it. Each matching tag updates `latest`, even when publishing an older version.
+
 ## Operations
 
 - `GET /health` checks immish-photosort and PostgreSQL. `GET /api/status` probes Immich. Check `docker compose ps` and `docker compose logs app`. The services restart after failures. Use one application replica.
