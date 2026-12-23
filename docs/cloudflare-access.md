@@ -9,16 +9,13 @@ PhotoSort can sit behind Cloudflare Access, connect to a remote Immich behind Ac
 
 ## Mobile access to PhotoSort
 
-The Android app is an installed web app (PWA). Cloudflare can challenge the first request for `/` before the app loads. A frontend setting cannot supply headers for this first visit. Never put a shared service token in browser code, local storage or the PWA manifest.
+If you protect PhotoSort with [Cloudflare’s email PIN login](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/), restrict access to the email addresses you authorize.
 
-To avoid a separate email prompt while a phone has a valid device session, use [Cloudflare One Client sessions](https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/configure/client-sessions/).
+1. Open the installed PWA or visit `https://sort.example.com` in your phone’s browser.
+2. If Cloudflare prompts you, enter your authorized email address and the one-time code sent to your inbox.
+3. Once PhotoSort loads, sign in with your Immich account.
 
-1. Enroll the phone in your Zero Trust organization using **Cloudflare One Client** (formerly WARP). Sign in with the authorized user's identity and connect the client.
-2. In **Zero Trust → Access controls → Access settings**, enable **Authenticate with Cloudflare One Client**, choose a session duration and save. Leave **Apply to all Access applications** off if this is only for PhotoSort.
-3. Under **Access controls → Applications**, edit the application for `sort.example.com`. Enable **Authenticate with Cloudflare One Client** for this application. Keep an **Allow** policy restricted to the intended users. This feature requires Allow or Block policies and is incompatible with **Binding Cookie**.
-4. Open `https://sort.example.com` in the phone's browser, sign in to Immich through PhotoSort, then install or reopen the PWA. Verify that a new browser session on the enrolled phone reaches PhotoSort without another Cloudflare email challenge.
-
-The user may still need to authenticate during enrollment and when the device session expires. Without the client, use the normal Cloudflare Access browser sign-in. If the email prompt appears before PhotoSort loads, check the device session and the policy on the PhotoSort hostname.
+Cloudflare may prompt you again when your Access session expires. Keep service tokens on the server, out of the PWA and browser storage.
 
 ## Connecting the backend to Immich
 
