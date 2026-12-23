@@ -25,20 +25,14 @@ Changing `POSTGRES_PASSWORD` in `.env` does not update the password in an existi
 
 ## Advanced settings
 
-The [source Compose file](../docker-compose.yml) reads the following four variables from `.env`. The shorter README example builds its own database connection string and uses the default logging settings. To customize logging in that example, add the following entries under `services.app.environment` and set the desired values in `.env`.
-
-```yaml
-LOG_LEVEL: ${LOG_LEVEL:-Information}
-AUDIT_LEVEL: ${AUDIT_LEVEL:-minimal}
-RETENTION_DAYS: ${RETENTION_DAYS:-30}
-```
+Both the [README example](../README.md#get-started) and the [source Compose file](../docker-compose.yml) read these settings from `.env`. Leave them at their defaults for a typical installation.
 
 | Variable | Default | What it controls |
 | --- | --- | --- |
 | `LOG_LEVEL` | `Information` | Minimum application log level. Use `Verbose`, `Debug`, `Information`, `Warning`, `Error` or `Fatal` with the capitalization shown. |
 | `AUDIT_LEVEL` | `minimal` | Database journal detail. `minimal` records the operation, `standard` includes album and user IDs when available, and `full` retains all supplied details, potentially including media IDs. |
 | `RETENTION_DAYS` | `30` | Number of days to keep database journal entries. Old entries are pruned on audited writes. Docker logs and Immich trash have separate retention settings. |
-| `DATABASE` | Bundled PostgreSQL | Npgsql connection string for an [external database](operations.md#operations). In the README example, replace the existing `DATABASE` entry with `DATABASE: ${DATABASE:?Set DATABASE in .env}` to read it from `.env`. |
+| `DATABASE` | Bundled PostgreSQL | Npgsql connection string for an [external database](operations.md#operations). To use only the external database, start the app with `docker compose up -d --no-deps app`. The README example still requires a non-empty `POSTGRES_PASSWORD` for Compose validation. |
 
 Both Compose files set **`KEY_DIR`** to `/keys` and mount the `keys` volume there. They also set **`POSTGRES_USER`** to `photosort`, which is also the default database name. Changing either in `.env` alone has no effect. Keep the key volume and [back it up with the database](operations.md#backup-and-restore).
 
