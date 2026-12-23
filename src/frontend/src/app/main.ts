@@ -83,7 +83,7 @@ class App {
   suggest: Row[] = [];
   current?: Row;
   filter = "all";
-  filters = ["all", "none", "keep", "reject", "blocked"];
+  filters = ["all", "none", "keep", "reject", "blocked", "hourglasses"];
   counts: Record<string, number> = {};
   history: { id: string; rev: number; value: string }[][] = [];
   grid = true;
@@ -446,7 +446,7 @@ class App {
     const seq = ++this.pendingSequence;
     try {
       const photos = await this.api("hourglasses");
-      if (seq !== this.pendingSequence || !this.pendingView) return;
+      if (seq !== this.pendingSequence || this.album) return;
       this.pendingPhotos = photos;
       this.offline = false;
     } finally {
@@ -462,9 +462,6 @@ class App {
   showPending() {
     this.pendingView = true;
     this.pendingFilter = "all";
-    this.fetchingPending = false;
-    this.pendingLoading = true;
-    this.pendingPhotos = [];
     this.run(() => this.loadPending());
   }
   resumePending(photo: PendingPhoto) {
@@ -503,8 +500,8 @@ class App {
       if (this.me && !this.busy)
         this.run(async () => {
           if (this.album) await this.refresh();
-          else if (this.pendingView && !this.settings) await this.loadPending();
-          else if (this.offline) await this.home();
+          else if (this.offline && !this.pendingView) await this.home();
+          else if (!this.settings && !this.keyPrompt) await this.loadPending();
         });
     }, 8000);
   }
@@ -550,6 +547,8 @@ class App {
     this.album = null;
     this.pendingView = false;
     this.pendingPhotos = [];
+    this.pendingLoading = true;
+    this.fetchingPending = false;
     this.pendingSequence++;
     this.settings = false;
     this.renew = false;
@@ -571,6 +570,7 @@ class App {
     this.theme();
     this.albums = await this.api("albums");
     this.offline = false;
+    if (!this.album) this.runPendingRefresh();
   }
   back() {
     this.run(async () => {
@@ -745,9 +745,11 @@ class App {
   }
   build() {
     const index = this.current ? this.list.indexOf(this.current) : 0;
-    const matches = (r: Row, f: string) =>
-      f === "all" ||
-      (f === "blocked" ? this.mark(r).blocked : this.value(r) === f);
+    const matches = (r: Row, f: string) => {
+      if (f === "hourglasses") return this.mark(r).hourglass;
+      if (f === "blocked") return this.mark(r).blocked;
+      return f === "all" || this.value(r) === f;
+    };
     for (const f of this.filters)
       this.counts[f] = this.rows.filter((r) => matches(r, f)).length;
     this.list = this.rows

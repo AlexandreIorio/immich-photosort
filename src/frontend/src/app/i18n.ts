@@ -1,5 +1,7 @@
 const words: Record<string, string> = {
   hourglasses: "Sabliers",
+  hourglassesFilterHint:
+    "Afficher les demandes de suppression en attente d’un participant déconnecté dans cet album.",
   myPending: "Les miens",
   otherPending: "Ceux des autres",
   pendingIntro:
@@ -216,6 +218,8 @@ const words: Record<string, string> = {
 };
 const english: Record<string, string> = {
   hourglasses: "Hourglasses",
+  hourglassesFilterHint:
+    "Show pending rejections by disconnected participants in this album.",
   myPending: "Mine",
   otherPending: "Others",
   pendingIntro: "Deletion requests left pending by disconnected participants.",

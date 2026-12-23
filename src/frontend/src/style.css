@@ -700,8 +700,10 @@ button.help-dot {
   left: 2px;
 }
 .sand-cover {
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   height: 210px;
   width: 100%;
   background: linear-gradient(140deg, #5142e3, #944be9);
@@ -734,4 +736,23 @@ button.help-dot {
 .pending-photo span:not(.hourglass),
 .pending-photo small {
   margin: 0 14px;
+}
+
+.sand-count {
+  color: white;
+  font-weight: 750;
+  line-height: 1;
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  font-variant-numeric: tabular-nums;
+}
+.sand-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.sand-filter .sand {
+  color: light-dark(#9e5800, #ffe7a9);
+}
+.sand-filter.primary .sand {
+  color: #ffe7a9;
 }

@@ -498,9 +498,12 @@
         t("hourglasses").toLowerCase().includes(query.toLowerCase())
       ) {
         <button class="album card hourglass-album" (click)="showPending()">
-          <span class="sand-cover"
-            ><ng-container *ngTemplateOutlet="sand"
-          /></span>
+          <span class="sand-cover">
+            <ng-container *ngTemplateOutlet="sand" />
+            <strong class="sand-count" aria-live="polite">{{
+              pendingLoading ? "…" : pendingPhotos.length
+            }}</strong>
+          </span>
           <div>
             <h2>{{ t("hourglasses") }}</h2>
             <small>{{ t("pendingIntro") }}</small>
@@ -766,9 +769,14 @@
         @for (f of filters; track f) {
           <button
             [class.primary]="filter === f"
+            [class.sand-filter]="f === 'hourglasses'"
+            [attr.aria-pressed]="filter === f"
             [hint]="t(f + 'FilterHint')"
             (click)="change(f)"
           >
+            @if (f === "hourglasses") {
+              <ng-container *ngTemplateOutlet="sand" />
+            }
             {{ t(f) }} {{ counts[f] }}
           </button>
         }
