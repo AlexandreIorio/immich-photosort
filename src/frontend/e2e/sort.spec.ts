@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
-const url = "http://127.0.0.1:32890";
+const url = "http://127.0.0.1:" + (process.env.TEST_PORT || "32890");
+async function skipPrompt(page: import("@playwright/test").Page) {
+  await page.locator(".albums").waitFor();
+  const modal = page.getByRole("dialog");
+  if (await modal.isVisible()) await modal.locator("button").first().click();
+}
 test("shared album and read-only access", async ({ browser }) => {
   for (const name of ["lea", "marie"]) {
     const page = await browser.newPage({
@@ -19,7 +24,9 @@ test("shared album and read-only access", async ({ browser }) => {
       .fill(name + "@example.org", { timeout: 5000 });
     await page.locator("input[type=password]").fill("DisposableTest!2026");
     await page.locator("form button").click();
+    await skipPrompt(page);
     await page.getByText("Vacation", { exact: true }).click({ timeout: 5000 });
+    await page.locator(".mode button").first().click();
     await expect(page.locator(".stage img")).toBeVisible();
     const keep = page.locator(".good");
     if (name === "lea") await expect(keep).toBeDisabled();
@@ -33,7 +40,13 @@ test("shared album and read-only access", async ({ browser }) => {
         .then((s) => s.split(" ").pop());
       await keep.click();
       await expect(page.getByRole("status")).toContainText("enregistrée");
-      await page.keyboard.press("Control+z");
+      await page.locator("main nav").nth(1).getByRole("button").first().click();
+      await page.locator(".mode button").first().click();
+      await expect(page.locator(".indicator-item.badge-success")).toHaveCount(
+        1,
+      );
+      await page.locator(".mode button").last().click();
+      await expect(page.locator(".indicator-item")).toHaveCount(0);
       await expect(page.locator("main nav").nth(1)).toContainText(
         "À trier " + count,
       );
@@ -51,7 +64,9 @@ test("two devices reserve different photos and see the same decision", async ({
       await page.locator("input[type=email]").fill(name + "@example.org");
       await page.locator("input[type=password]").fill("DisposableTest!2026");
       await page.locator("form button").click();
+      await skipPrompt(page);
       await page.getByText("Vacation", { exact: true }).click();
+      await page.locator(".mode button").first().click();
       await expect(page.locator(".stage img")).toBeVisible();
       return page;
     }),
@@ -69,4 +84,30 @@ test("two devices reserve different photos and see the same decision", async ({
     timeout: 4000,
   });
   await Promise.all(pages.map((p) => p.close()));
+});
+test("date preference, mosaic and separate log", async ({ browser }) => {
+  const page = await browser.newPage({
+    locale: "fr-CH",
+    viewport: { width: 390, height: 840 },
+  });
+  await page.goto(url);
+  await page.fill("input[type=email]", "lea@example.org");
+  await page.fill("input[type=password]", "DisposableTest!2026");
+  await page.locator("form button").click();
+  await skipPrompt(page);
+  await page.getByText("Réglages", { exact: true }).click();
+  const saved = page.waitForResponse((r) => r.url().endsWith("/preferences"));
+  await page.locator(".date-format").selectOption("sv-SE");
+  await saved;
+  await page.reload();
+  await expect(page.locator(".albums")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByText("Vacation", { exact: true }).click();
+  await expect(page.locator(".tiles")).toBeVisible();
+  await page.locator(".tile").first().click();
+  await expect(page.locator(".decision")).toHaveText("Non traité");
+  await expect(page.locator("time")).toContainText("2026-01-02");
+  await page.getByRole("button", { name: "Journal du traitement" }).click();
+  await expect(page.locator(".log")).toBeVisible();
+  await page.close();
 });

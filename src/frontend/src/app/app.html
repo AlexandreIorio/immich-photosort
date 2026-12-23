@@ -1,4 +1,38 @@
-<header>
+@if (me && keyPrompt) {
+  <div
+    class="modal modal-open"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="key-title"
+    (keydown.escape)="dismissKey()"
+  >
+    <section class="modal-box">
+      <h2 id="key-title">{{ t("welcome") }}</h2>
+      <p>{{ t("intro") }}</p>
+      <aside>{{ t("risk") }}</aside>
+      <label
+        ><input type="checkbox" [(ngModel)]="consent" />
+        {{ t("Consent") }}</label
+      >
+      @if (err) {
+        <p role="alert">{{ t(err) }}</p>
+      }
+      <div class="modal-action">
+        <button [disabled]="generating" (click)="dismissKey()">
+          {{ t("later") }}
+        </button>
+        <button
+          class="primary"
+          [disabled]="!consent || generating"
+          (click)="key('generate')"
+        >
+          {{ t("Generate") }}
+        </button>
+      </div>
+    </section>
+  </div>
+}
+<header [attr.inert]="me && keyPrompt ? '' : null">
   <button class="brand" (click)="me && back()">
     <img width="32" src="/icon.svg" />PhotoSort
   </button>
@@ -11,7 +45,7 @@
     ><button (click)="logout()">{{ t("Logout") }}</button>
   }
 </header>
-<main>
+<main [attr.inert]="me && keyPrompt ? '' : null">
   @if (err || offline) {
     <aside role="alert">
       {{ t(offline ? "offline" : err) }}
@@ -62,7 +96,21 @@
             <option [value]="o">{{ t(o) }}</option>
           }
         </select>
-        <h2>{{ t("Compare") }}</h2>
+        <label
+          >{{ t("dateFormat") }}
+          <select
+            class="date-format"
+            [(ngModel)]="prefs.dateFormat"
+            (change)="save()"
+          >
+            @for (format of dateFormats; track format) {
+              <option [value]="format">
+                {{ date(dateExample, format) }} · {{ format }}
+              </option>
+            }
+          </select></label
+        >
+        <h2>{{ t("smart") }}</h2>
         @for (o of ["Suggestions", "GPS", "Multiple", "reverse"]; track o) {
           <label
             ><input
@@ -91,8 +139,8 @@
             >{{ k.name }} · {{ t(k.generated ? "Generate" : "Import") }}</strong
           >{{ k.permissions
           }}<small
-            >{{ t("created") }} {{ k.created | date: "short" }} ·
-            {{ t("check") }} {{ k.checked | date: "short" }}</small
+            >{{ t("created") }} {{ date(k.created) }} · {{ t("check") }}
+            {{ date(k.checked) }}</small
           >
           <nav>
             <button (click)="key('remove')">{{ t("Remove") }}</button>
@@ -135,7 +183,9 @@
             />
             {{ t("Guard") }}</label
           >
-          <aside>{{ t("unsafe") }}</aside>
+          @if (unsafe) {
+            <aside>{{ t("unsafe") }}</aside>
+          }
         }
       </section>
     </div>
@@ -186,11 +236,14 @@
       <h2>{{ album.name }}</h2>
       @if (sync.role === "viewer") {
         <b>{{ t("viewer") }}</b>
-      } @else {
+      } @else if (!review) {
         <button class="primary" [disabled]="!editable" (click)="finish()">
           {{ t("Finish") }}
         </button>
       }
+      <button (click)="journal = !journal; pulse()">
+        {{ t(journal ? (review ? "backReview" : "resume") : "journal") }}
+      </button>
       <span>{{ rows.length - counts["none"] }} / {{ rows.length }}</span>
       @for (p of sync.people; track $index) {
         <small>{{ p.name }} {{ p.vote ? "✓" : p.left ? "●" : "○" }}</small>
@@ -202,50 +255,82 @@
     @if (busy || notice) {
       <small role="status">{{ t(busy ? "pending" : notice) }}</small>
     }
-    @if (review) {
-      <section class="card">
-        <h1>{{ t("review") }}</h1>
+    @if (journal) {
+      <section class="card log">
+        <h2>{{ t("journal") }}</h2>
         <p>{{ t("confirmed") }} · {{ sync.confirmed }}</p>
-        @for (f of filters; track f) {
-          <p>{{ t(f) }} · {{ counts[f] }}</p>
+        @for (r of entries; track r.id) {
+          <div class="entry">
+            <img loading="lazy" [src]="'/api/media/' + r.id + '/small'" />
+            <div>
+              <b>{{ album.names?.[r.ownerId] }}</b> ·
+              {{ date(r.fileCreatedAt) }}
+              <p>{{ t(reason(r)) }}</p>
+            </div>
+          </div>
+        } @empty {
+          <p>{{ t("noEvents") }}</p>
         }
-        <p>{{ t("mine") }} · {{ mineCount }}</p>
-        @for (r of problems; track r.id) {
-          <small
-            >{{ r.fileCreatedAt | date: "short" }} ·
-            {{
-              t(mark(r).result || (!hasKey(r) ? "missing" : "restricted"))
-            }}</small
+      </section>
+    } @else if (review) {
+      <section class="card summary">
+        <div class="summary-head">
+          <div>
+            <small>{{ album.name }}</small>
+            <h1>{{ t("review") }}</h1>
+          </div>
+          <b>{{ rows.length - counts["none"] }} / {{ rows.length }}</b>
+        </div>
+        <progress
+          class="progress"
+          [max]="rows.length || 1"
+          [value]="rows.length - counts['none']"
+        ></progress>
+        <div class="metrics">
+          @for (f of ["keep", "reject", "none", "blocked"]; track f) {
+            <div [attr.data-state]="f">
+              <strong>{{ counts[f] }}</strong>{{ t(f) }}
+            </div>
+          }
+        </div>
+        <div class="totals">
+          <span
+            >{{ t("mine") }} <b>{{ mineCount }}</b></span
           >
+          <span
+            >{{ t("queued") }} <b>{{ processing }}</b></span
+          >
+          <span
+            >{{ t("confirmed") }} <b>{{ sync.confirmed }}</b></span
+          >
+        </div>
+        @if (!status?.enabled) {
+          <aside>
+            {{
+              status?.version !== "4.0.1" ? t("unsupported") : t("disabledHelp")
+            }}
+          </aside>
         }
-        @if (unknown) {
-          <p>♡? {{ t("unknown") }} · {{ unknown }}</p>
+        @if (unsafe) {
+          <aside>{{ t("unsafe") }}</aside>
         }
-        <aside>
-          {{ t("global") }} {{ t("evolving") }}
-          @if (!status?.enabled) {
-            {{ t("disabled") }}
-          }
-          @if (unsafe) {
-            {{ t("unsafe") }}
-          }
-        </aside>
         <h2>{{ t("people") }} · {{ votes }} / {{ sync.people?.length }}</h2>
         @for (p of sync.people; track $index) {
-          <p>
-            {{ p.name }} ·
-            {{
+          <div class="person">
+            <b>{{ p.name }}</b>
+            <span class="badge" [class.badge-success]="p.vote">{{
               p.vote
                 ? "✓ " + t(p.vote)
                 : p.left
-                  ? p.left +
-                    "
-      s"
+                  ? p.left + " s"
                   : t("disconnected")
-            }}
-            {{ p.since | date: "shortTime" }}
-          </p>
+            }}</span>
+            @if (p.since) {
+              <small>{{ date(p.since) }}</small>
+            }
+          </div>
         }
+        <p>{{ t("global") }} {{ t("evolving") }}</p>
         <nav>
           <button (click)="review = false; pulse()">{{ t("resume") }}</button>
           @if (waiting) {
@@ -253,12 +338,15 @@
           }
           <button
             class="primary"
-            [disabled]="!editable || waiting"
+            [disabled]="!editable || waiting || processing > 0"
             (click)="vote('all')"
           >
             {{ t(sync.people?.length > 1 ? "collective" : "approve") }}
           </button>
-          <button [disabled]="!editable || !mineCount" (click)="vote('mine')">
+          <button
+            [disabled]="!editable || !mineCount || processing > 0"
+            (click)="vote('mine')"
+          >
             {{ t("individual") }}
           </button>
         </nav>
@@ -292,7 +380,7 @@
                   [checked]="saved.includes(r)"
                   (change)="toggle(saved, r)"
                 />
-                {{ heart(r) }} {{ t(value(r)) }}</label
+                {{ t(value(r) === "none" ? "untreated" : value(r)) }}</label
               ><button [disabled]="!editable" (click)="decide([r], 'keep')">
                 {{ t("Keep") }}</button
               ><button [disabled]="!editable" (click)="decide([r], 'reject')">
@@ -309,6 +397,8 @@
             {{ t(f) }} {{ counts[f] }}
           </button>
         }
+      </nav>
+      <nav class="mode">
         <button (click)="mosaic()">{{ t(grid ? "Sort" : "Grid") }}</button>
         <button
           [title]="t('reverse')"
@@ -350,20 +440,33 @@
             [style.top.px]="(offset / cols) * 160"
           >
             @for (r of slice; track r.id) {
-              <article>
-                <img
-                  loading="lazy"
-                  [src]="'/api/media/' + r.id + '/small'"
+              <article class="indicator">
+                @if (value(r) !== "none") {
+                  <span
+                    class="indicator-item badge"
+                    [class.badge-success]="value(r) === 'keep'"
+                    [class.badge-error]="value(r) === 'reject'"
+                    >{{ value(r) === "keep" ? "✓" : "×" }}
+                    {{ t(value(r)) }}</span
+                  >
+                }
+                <button
+                  class="tile"
                   (click)="pick(r)"
-                /><label
-                  ><input
-                    type="checkbox"
-                    [checked]="selected.includes(r)"
-                    (change)="toggle(selected, r)"
-                  />
-                  {{ mark(r).locked ? "🔒" : "" }}{{ heart(r) }}
-                  {{ t(value(r)) }}</label
+                  [attr.aria-label]="t('Open') + ' ' + date(r.fileCreatedAt)"
                 >
+                  <img loading="lazy" [src]="'/api/media/' + r.id + '/small'" />
+                </button>
+                <input
+                  class="tile-check"
+                  type="checkbox"
+                  [attr.aria-label]="t('Select')"
+                  [checked]="selected.includes(r)"
+                  (change)="toggle(selected, r)"
+                />
+                @if (mark(r).locked) {
+                  <span class="lock">🔒</span>
+                }
               </article>
             }
           </div>
@@ -430,11 +533,24 @@
             <button (click)="move(1)">{{ t("Next") }} →</button>
           </nav>
           <nav class="center">
-            {{ heart(r) }} {{ info?.owner || album.names?.[r.ownerId] }} ·
-            {{ info?.date || r.fileCreatedAt | date: "medium" }}
-            {{ info?.date ? "" : t("fallback") }} · {{ t(value(r)) }}
-            {{ mark(r).name }}
-            {{ mark(r).at | date: "short" }}
+            <span class="badge badge-neutral">{{
+              info?.owner || album.names?.[r.ownerId]
+            }}</span>
+            <time
+              >{{ date(info?.date || r.fileCreatedAt) }}
+              {{ info?.date ? "" : t("fallback") }}</time
+            >
+            <span
+              class="badge decision"
+              [class.badge-success]="value(r) === 'keep'"
+              [class.badge-error]="value(r) === 'reject'"
+              >{{ t(value(r) === "none" ? "untreated" : value(r)) }}</span
+            >
+            @if (mark(r).at) {
+              <small>{{ mark(r).name }} · {{ date(mark(r).at) }}</small>
+            }
+          </nav>
+          <nav class="center">
             <button (click)="details = !details">{{ t("Info") }}</button><button
               (click)="magnify(r)"
             >
@@ -459,7 +575,7 @@
             </p>
           }
           @if (!hasKey(r) || mark(r).result) {
-            <aside>{{ t(mark(r).result || "missing") }}</aside>
+            <aside>{{ t(reason(r)) }}</aside>
           }
         }
       } @else if (!loading) {

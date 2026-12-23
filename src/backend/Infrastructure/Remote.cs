@@ -71,7 +71,7 @@ partial class Remote(string? token = null, string? key = null)
             for (int i = 0; i < b["id"]!.AsArray().Count; i++)
             {
                 var row = new JsonObject();
-                foreach (var field in "id ownerId fileCreatedAt isImage isFavorite latitude longitude livePhotoVideoId".Split()) row[field] = b[field]?[i]?.DeepClone();
+                foreach (var field in "id ownerId fileCreatedAt isImage latitude longitude livePhotoVideoId".Split()) row[field] = b[field]?[i]?.DeepClone();
                 rows.Add(row);
             }
         }

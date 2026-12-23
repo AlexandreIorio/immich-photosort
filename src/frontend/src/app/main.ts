@@ -17,7 +17,7 @@ type Row = {
   ownerId: string;
   fileCreatedAt: string;
   isImage: boolean;
-  isFavorite: boolean;
+
   latitude?: number;
   longitude?: number;
   livePhotoVideoId?: string;
@@ -25,6 +25,8 @@ type Row = {
 const defaults = () => ({
   lang: navigator.language.startsWith("fr") ? "fr" : "en",
   theme: "system",
+  dateFormat: Intl.DateTimeFormat().resolvedOptions().locale,
+  keyPromptSeen: false,
   reverse: false,
   Suggestions: true,
   Gap: 5,
@@ -74,7 +76,7 @@ class App {
   filters = ["all", "none", "keep", "reject", "blocked"];
   counts: Record<string, number> = {};
   history: { id: string; rev: number; value: string }[][] = [];
-  grid = false;
+  grid = true;
   review = false;
   summary: any[] = [];
   details = false;
@@ -91,25 +93,54 @@ class App {
   t = (key: string) => translate(this.prefs.lang, key);
   mark = (r: Row) => this.sync.marks?.[r.id] || {};
   value = (r: Row) => this.mark(r).value || "none";
-  heart = (r: Row) =>
-    r.isFavorite ? "♥" : r.ownerId === this.me.user ? "♡" : "♡?";
+  keyPrompt = false;
+  generating = false;
+  journal = false;
+  dateExample = new Date(2026, 10, 23, 16, 30);
+  dateFormats = [
+    ...new Set([
+      Intl.DateTimeFormat().resolvedOptions().locale,
+      "fr-CH",
+      "fr-FR",
+      "en-GB",
+      "en-US",
+      "sv-SE",
+    ]),
+  ];
+  date(input: string | Date, locale = this.prefs.dateFormat) {
+    return new Intl.DateTimeFormat(locale, {
+      dateStyle: "short",
+      timeStyle: "short",
+    }).format(new Date(input));
+  }
+  dismissKey() {
+    this.keyPrompt = false;
+    this.consent = false;
+    this.prefs.keyPromptSeen = true;
+    this.save();
+  }
+  get processing() {
+    return this.rows.filter((r) => this.mark(r).result === "queued").length;
+  }
+  get entries() {
+    return this.rows.filter((r) => this.mark(r).blocked || this.mark(r).result);
+  }
+  reason(r: Row) {
+    const result = this.mark(r).result;
+    if (result === "missing" && this.hasKey(r)) return "revalidate";
+    if (result === "disabled" && this.status?.enabled) return "revalidate";
+    return result || (!this.hasKey(r) ? "missing" : "restricted");
+  }
   hasKey = (r: Row) => this.sync.owners?.includes(r.ownerId);
   get height() {
     return 160 * Math.ceil(this.list.length / this.cols);
   }
-  get problems() {
-    return this.rows.filter((r) => this.mark(r).blocked);
-  }
+
   get mineCount() {
     return this.summary.filter((i) => this.sync.marks[i.id]?.mine).length;
   }
   get votes() {
     return this.sync.people?.filter((p: any) => p.vote).length;
-  }
-  get unknown() {
-    return this.rows.filter(
-      (r) => this.value(r) === "reject" && this.heart(r) === "♡?",
-    ).length;
   }
   get editable() {
     return (
@@ -200,7 +231,8 @@ class App {
             () =>
               this.run(async () => {
                 if (this.album) await this.refresh();
-                else if (!this.settings && this.me) await this.home();
+                else if (!this.settings && !this.keyPrompt && this.me)
+                  await this.home();
               }),
             130,
           );
@@ -228,6 +260,13 @@ class App {
     this.me = await this.api("me");
     if (!this.me) return;
     this.prefs = { ...defaults(), ...this.me.prefs };
+    if (!this.dateFormats.includes(this.prefs.dateFormat))
+      this.dateFormats.unshift(this.prefs.dateFormat);
+    this.keyPrompt = !this.me.key && !this.prefs.keyPromptSeen;
+    if (!this.me.prefs?.dateFormat) {
+      if (this.me.key) this.prefs.keyPromptSeen = true;
+      await this.api("preferences", this.prefs);
+    }
     this.theme();
     this.albums = await this.api("albums");
     this.offline = false;
@@ -275,14 +314,24 @@ class App {
     });
   }
   key(mode: string) {
+    if (this.generating) return;
+    this.generating = true;
     this.run(async () => {
-      let data = { secret: this.secret, consent: this.consent };
-      this.secret = "";
-      let result = await this.api("key/" + mode, data);
-      if (result?.warning && confirm(result.warning + " — " + this.t("extra")))
-        await this.api("key/" + mode, { ...data, accept: result.warning });
-      this.me = await this.api("me");
-      this.consent = false;
+      try {
+        let data = { secret: this.secret, consent: this.consent };
+        this.secret = "";
+        let result = await this.api("key/" + mode, data);
+        if (
+          result?.warning &&
+          confirm(result.warning + " — " + this.t("extra"))
+        )
+          await this.api("key/" + mode, { ...data, accept: result.warning });
+        this.me = await this.api("me");
+        this.consent = false;
+        if (this.keyPrompt && this.me.key) this.dismissKey();
+      } finally {
+        this.generating = false;
+      }
     });
   }
   get visible() {
@@ -303,7 +352,12 @@ class App {
       this.selected = [];
       this.history = [];
       this.offset = 0;
-      this.grid = false;
+      this.grid = true;
+      this.cols = Math.max(
+        2,
+        Math.floor((Math.min(innerWidth, 1200) - 40) / 155),
+      );
+      this.journal = false;
       this.rows = [];
       this.list = [];
       this.notice = "";
@@ -339,17 +393,21 @@ class App {
         !this.grid &&
         !this.group.length &&
         !this.review &&
+        !this.journal &&
         this.filter === "none"
           ? this.current?.id
           : null,
     });
     if (this.album !== a || seq !== this.sequence) return;
+    const removed = this.rows.length;
     this.rows = this.rows.filter((r) => data.marks[r.id]);
+    a.count -= removed - this.rows.length;
     this.group = this.group.filter((r) => data.marks[r.id]);
     this.selected = this.selected.filter((r) => data.marks[r.id]);
     this.saved = this.saved.filter((r) => data.marks[r.id]);
     const before = this.current;
     this.sync = data;
+    if (this.review) this.updateSummary();
     this.me.guard = data.guard;
     this.offline = false;
     this.build();
@@ -534,23 +592,26 @@ class App {
       return;
     this.notice = rows.some(
       (r) =>
-        r.isFavorite &&
+        !this.hasKey(r) &&
         (value === "reject" || (value === "batch" && !this.saved.includes(r))),
     )
-      ? "favorite"
-      : rows.some((r) => !this.hasKey(r) && value === "reject")
-        ? "missing"
-        : "";
+      ? "missing"
+      : "";
     this.action("edit", this.items(rows, value));
   }
   undo() {
     if (this.history.length) this.action("edit", this.history.pop()!, true);
   }
-  finish() {
+  updateSummary() {
     this.summary = this.items(
       this.rows.filter((r) => this.value(r) === "reject"),
       "reject",
     );
+  }
+  finish() {
+    this.journal = false;
+    this.notice = "";
+    this.updateSummary();
     this.review = true;
     this.pulse();
   }
@@ -580,8 +641,8 @@ class App {
         if (mode === "edit" && !undo)
           this.history.push(old.map((x, i) => ({ ...x, rev: revs[i] })));
         this.selected = [];
-        this.review = mode === "all";
-        this.notice ||= "save";
+        this.review = mode === "all" || mode === "mine";
+        this.notice = mode === "edit" ? this.notice || "save" : "";
       } finally {
         this.busy = false;
         await this.refresh();
@@ -630,6 +691,7 @@ class App {
       !this.album ||
       this.grid ||
       this.review ||
+      this.journal ||
       this.group.length ||
       this.zoom[r.id] === 2 ||
       /INPUT|SELECT|VIDEO|TEXTAREA/.test((e.target as HTMLElement).tagName)
